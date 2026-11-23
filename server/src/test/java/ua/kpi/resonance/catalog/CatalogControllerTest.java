@@ -101,6 +101,31 @@ class CatalogControllerTest {
     }
 
     @Test
+    void searchCyrillicIgnoresCase() throws Exception {
+        factory.track("Червона рута", "Софія Ротару", "Хіти", AudioFormat.MP3);
+
+        for (String q : List.of("ЧЕРВОНА", "чЕрВоНа", "червона")) {
+            getJson("/api/search?q=" + q)
+                    .andExpect(jsonPath("$.tracks.length()").value(1))
+                    .andExpect(jsonPath("$.tracks[0].title").value("Червона рута"));
+        }
+        getJson("/api/search?q=РОТАРУ")
+                .andExpect(jsonPath("$.artists[0].name").value("Софія Ротару"));
+    }
+
+    @Test
+    void searchCyrillicTypo() throws Exception {
+        factory.track("Червона рута", "Софія Ротару", "Хіти", AudioFormat.MP3);
+        factory.track("Інша пісня", "Хтось", "Щось", AudioFormat.MP3);
+
+        getJson("/api/search?q=чевона")
+                .andExpect(jsonPath("$.tracks.length()").value(1))
+                .andExpect(jsonPath("$.tracks[0].title").value("Червона рута"));
+        getJson("/api/search?q=ротару")
+                .andExpect(jsonPath("$.artists[0].name").value("Софія Ротару"));
+    }
+
+    @Test
     void searchShortQuery() throws Exception {
         factory.track("A song", "A band", "An album", AudioFormat.MP3);
 
