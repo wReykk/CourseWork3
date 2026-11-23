@@ -7,6 +7,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 public interface TrackRepository extends JpaRepository<Track, UUID> {
 
@@ -25,4 +28,9 @@ public interface TrackRepository extends JpaRepository<Track, UUID> {
 
     @EntityGraph(attributePaths = "album")
     List<Track> findTop10ByArtists_IdOrderByPlayCountDescTitleAsc(UUID artistId);
+
+    /** Atomic increment in the database: concurrent listens cannot overwrite each other's count. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Track t SET t.playCount = t.playCount + 1 WHERE t.id = :id")
+    void incrementPlayCount(@Param("id") UUID id);
 }
