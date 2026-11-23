@@ -39,6 +39,11 @@ public class ApiException extends RuntimeException {
                 "Не вдалося зберегти файл на сервері");
     }
 
+    public static ApiException rangeNotSatisfiable() {
+        return new ApiException(HttpStatus.REQUESTED_RANGE_NOT_SATISFIABLE, "RANGE_NOT_SATISFIABLE",
+                "Запитаний діапазон байтів недосяжний");
+    }
+
     public static ApiException invalidToken() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Недійсний або прострочений токен");
     }
