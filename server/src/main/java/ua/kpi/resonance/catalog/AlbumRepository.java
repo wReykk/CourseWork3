@@ -10,6 +10,8 @@ public interface AlbumRepository extends JpaRepository<Album, UUID> {
 
     Optional<Album> findByTitleAndArtists_Name(String title, String artistName);
 
+    Optional<Album> findFirstByTitleIgnoreCaseAndArtists_NameIgnoreCase(String title, String artistName);
+
     List<Album> findByArtists_IdOrderByReleaseYearDescTitleAsc(UUID artistId);
 
     List<Album> findByIdIn(Collection<UUID> ids);

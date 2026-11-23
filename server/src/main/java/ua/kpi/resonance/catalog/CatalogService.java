@@ -112,6 +112,11 @@ public class CatalogService {
         return new SearchResultDto(trackDtos(foundTracks, userId), foundArtists, foundAlbums);
     }
 
+    /** Maps a freshly created track (not liked by anyone yet) to its API representation. */
+    public TrackDto describe(Track track) {
+        return trackDto(track, false);
+    }
+
     private static Pageable pageable(int page, int size, Sort sort) {
         return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE), sort);
     }

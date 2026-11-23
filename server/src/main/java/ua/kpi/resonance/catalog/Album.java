@@ -70,6 +70,10 @@ public class Album {
         return coverPath;
     }
 
+    public void setCoverPath(String coverPath) {
+        this.coverPath = coverPath;
+    }
+
     public List<Artist> getArtists() {
         return artists;
     }
