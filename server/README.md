@@ -42,12 +42,15 @@ Stack: Java 21, Spring Boot 4, PostgreSQL (with `pg_trgm`), Flyway, Maven Wrappe
 
 Flyway creates the schema on first start; the administrator account is created if it does not exist yet.
 
-Fill the catalog from a folder of music files (every supported file in the folder is imported once at startup;
+Fill the catalog from a folder of music files (every supported file in the folder is imported at startup;
 the format is detected from the file contents, other files are skipped and logged):
 
 ```sh
 ./mvnw spring-boot:run -Dspring-boot.run.arguments="--resonance.import-dir=C:/Music/demo"
 ```
+
+Run the import once: files are not de-duplicated, so starting again with the same `--resonance.import-dir`
+adds every track a second time.
 
 Supported formats: MP3, FLAC, WAV, Ogg Vorbis, Opus, AAC/M4A. Tags (title, artists, album, year, track number,
 genre, cover) are read from the files; untagged files get their title from the file name.

@@ -62,7 +62,7 @@ public class SecurityConfig {
         cors.setAllowedOriginPatterns(List.of("http://localhost:5173", "app://*", "file://*"));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Range"));
-        cors.setExposedHeaders(List.of("Content-Range", "Accept-Ranges", "Content-Length"));
+        cors.setExposedHeaders(List.of("Content-Range", "Accept-Ranges", "Content-Length", "Content-Disposition"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
         return source;
