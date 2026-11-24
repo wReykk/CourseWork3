@@ -29,6 +29,8 @@ public interface TrackRepository extends JpaRepository<Track, UUID> {
     @EntityGraph(attributePaths = "album")
     List<Track> findTop10ByArtists_IdOrderByPlayCountDescTitleAsc(UUID artistId);
 
+    List<Track> findByTitleIgnoreCaseOrderByPlayCountDesc(String title);
+
     /** Atomic increment in the database: concurrent listens cannot overwrite each other's count. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Track t SET t.playCount = t.playCount + 1 WHERE t.id = :id")
