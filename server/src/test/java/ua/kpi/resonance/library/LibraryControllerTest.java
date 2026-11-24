@@ -175,4 +175,25 @@ class LibraryControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
     }
+
+    @Test
+    void zeroSecondsNeverCount() throws Exception {
+        Track empty = factory.track("Zero", "Artist", "Album", AudioFormat.MP3, 0);
+        Track tiny = factory.track("Tiny", "Artist", "Album", AudioFormat.MP3, 1);
+
+        listen(empty.getId(), 0).andExpect(status().isCreated());
+        listen(tiny.getId(), 0).andExpect(status().isCreated());
+        assertThat(playCount(empty.getId())).isZero();
+        assertThat(playCount(tiny.getId())).isZero();
+        listen(tiny.getId(), 1).andExpect(status().isCreated());
+        assertThat(playCount(tiny.getId())).isEqualTo(1);
+    }
+
+    @Test
+    void listenedSecHasUpperBound() throws Exception {
+        Track track = factory.track("Day", "Artist", "Album", AudioFormat.MP3);
+
+        listen(track.getId(), 24 * 3600 + 1).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
 }

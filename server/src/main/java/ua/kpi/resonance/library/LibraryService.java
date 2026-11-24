@@ -24,7 +24,10 @@ public class LibraryService {
 
     static final int MAX_PAGE_SIZE = 100;
     static final int MAX_HISTORY_LIMIT = 200;
-    /** A play counts as a real listen after this many seconds, or half the track if it is shorter. */
+    /**
+     * A play counts as a real listen after this many seconds, or half the track if it is shorter, but never
+     * after zero seconds (a track of 0-1 s would otherwise count every skipped play).
+     */
     static final int REAL_LISTEN_SEC = 30;
 
     private final LikedTrackRepository likes;
@@ -63,7 +66,7 @@ public class LibraryService {
     public void recordListen(UUID userId, RecordListenRequest request) {
         Track track = requireTrack(request.trackId());
         history.save(new ListeningHistoryEntry(userId, track, request.listenedSec()));
-        int threshold = Math.min(REAL_LISTEN_SEC, track.getDurationSec() / 2);
+        int threshold = Math.max(1, Math.min(REAL_LISTEN_SEC, track.getDurationSec() / 2));
         if (request.listenedSec() >= threshold) {
             tracks.incrementPlayCount(track.getId());
         }
