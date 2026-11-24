@@ -1,5 +1,11 @@
 package ua.kpi.resonance.admin;
 
+import ua.kpi.resonance.admin.dto.AlbumUpdateRequest;
+import ua.kpi.resonance.admin.dto.ArtistUpdateRequest;
+import ua.kpi.resonance.admin.dto.TrackUpdateRequest;
+import ua.kpi.resonance.catalog.dto.AlbumDto;
+import ua.kpi.resonance.catalog.dto.ArtistDto;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
@@ -38,11 +44,14 @@ public class AdminController {
     private final TrackImportService importer;
     private final UserAdminService userAdmin;
     private final FormatStatsService stats;
+    private final CatalogAdminService catalogAdmin;
 
-    public AdminController(TrackImportService importer, UserAdminService userAdmin, FormatStatsService stats) {
+    public AdminController(TrackImportService importer, UserAdminService userAdmin, FormatStatsService stats,
+            CatalogAdminService catalogAdmin) {
         this.importer = importer;
         this.userAdmin = userAdmin;
         this.stats = stats;
+        this.catalogAdmin = catalogAdmin;
     }
 
     @PostMapping(value = "/tracks", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -67,6 +76,30 @@ public class AdminController {
             }
         }
         return new ImportResult(imported, skipped);
+    }
+
+    @PatchMapping("/tracks/{id}")
+    public TrackDto updateTrack(@AuthenticationPrincipal CurrentUser me, @PathVariable UUID id,
+            @Valid @RequestBody TrackUpdateRequest request) {
+        return catalogAdmin.updateTrack(me.id(), id, request);
+    }
+
+    @DeleteMapping("/tracks/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteTrack(@PathVariable UUID id) {
+        catalogAdmin.deleteTrack(id);
+    }
+
+    @PatchMapping("/albums/{id}")
+    public AlbumDto updateAlbum(@AuthenticationPrincipal CurrentUser me, @PathVariable UUID id,
+            @Valid @RequestBody AlbumUpdateRequest request) {
+        return catalogAdmin.updateAlbum(me.id(), id, request);
+    }
+
+    @PatchMapping("/artists/{id}")
+    public ArtistDto updateArtist(@AuthenticationPrincipal CurrentUser me, @PathVariable UUID id,
+            @Valid @RequestBody ArtistUpdateRequest request) {
+        return catalogAdmin.updateArtist(me.id(), id, request);
     }
 
     @GetMapping("/users")

@@ -145,6 +145,28 @@ public class PlaylistService {
         return toDto(playlist, working, ownerId);
     }
 
+    /**
+     * Used before a track leaves the catalog: its entries disappear from every playlist, the remaining items
+     * are renumbered {@code 0..n-1} and each affected playlist gets a new version, so clients holding the old
+     * one see a conflict instead of acting on positions that no longer exist.
+     */
+    public void removeTrackEverywhere(UUID trackId) {
+        for (UUID playlistId : items.findPlaylistIdsContaining(trackId)) {
+            List<PlaylistItem> kept = new ArrayList<>();
+            List<PlaylistItem> removed = new ArrayList<>();
+            for (PlaylistItem item : items.findOrdered(playlistId)) {
+                (item.getTrack().getId().equals(trackId) ? removed : kept).add(item);
+            }
+            items.deleteAll(removed);
+            for (int i = 0; i < kept.size(); i++) {
+                kept.get(i).setPosition(i);
+            }
+            Playlist playlist = playlists.findById(playlistId).orElseThrow();
+            playlist.touch();
+            playlists.saveAndFlush(playlist);
+        }
+    }
+
     /** A foreign playlist is reported as missing, so its existence is not revealed. */
     public Playlist requireOwned(UUID ownerId, UUID playlistId) {
         return playlists.findByIdAndOwnerId(playlistId, ownerId)

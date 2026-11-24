@@ -18,10 +18,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import ua.kpi.resonance.catalog.Album;
 import ua.kpi.resonance.catalog.AlbumRepository;
 import ua.kpi.resonance.catalog.Artist;
-import ua.kpi.resonance.catalog.ArtistRepository;
+import ua.kpi.resonance.catalog.CatalogLookups;
 import ua.kpi.resonance.catalog.CatalogService;
-import ua.kpi.resonance.catalog.Genre;
-import ua.kpi.resonance.catalog.GenreRepository;
 import ua.kpi.resonance.catalog.Track;
 import ua.kpi.resonance.catalog.TrackRepository;
 import ua.kpi.resonance.catalog.dto.TrackDto;
@@ -49,21 +47,19 @@ public class TrackImportService {
 
     private final MediaStorage storage;
     private final TrackRepository tracks;
-    private final ArtistRepository artists;
     private final AlbumRepository albums;
-    private final GenreRepository genres;
+    private final CatalogLookups lookups;
     private final AudioFileRepository audioFiles;
     private final CatalogService catalog;
     private final TransactionTemplate tx;
 
-    public TrackImportService(MediaStorage storage, TrackRepository tracks, ArtistRepository artists,
-            AlbumRepository albums, GenreRepository genres, AudioFileRepository audioFiles,
+    public TrackImportService(MediaStorage storage, TrackRepository tracks, CatalogLookups lookups,
+            AlbumRepository albums, AudioFileRepository audioFiles,
             CatalogService catalog, PlatformTransactionManager transactionManager) {
         this.storage = storage;
         this.tracks = tracks;
-        this.artists = artists;
         this.albums = albums;
-        this.genres = genres;
+        this.lookups = lookups;
         this.audioFiles = audioFiles;
         this.catalog = catalog;
         this.tx = new TransactionTemplate(transactionManager);
@@ -125,7 +121,7 @@ public class TrackImportService {
 
         List<Artist> trackArtists = new ArrayList<>();
         for (String name : tags.artists()) {
-            Artist artist = findOrCreateArtist(name);
+            Artist artist = lookups.artist(name);
             if (!trackArtists.contains(artist)) {
                 trackArtists.add(artist);
             }
@@ -140,7 +136,7 @@ public class TrackImportService {
         Track track = new Track(tags.title(), album, tags.trackNumber(), info.durationSec());
         track.getArtists().addAll(trackArtists);
         if (tags.genre() != null) {
-            track.getGenres().add(findOrCreateGenre(tags.genre()));
+            track.getGenres().add(lookups.genre(tags.genre()));
         }
         tracks.save(track);
         AudioFileEntity file = new AudioFileEntity(track, element.format(), info.codec(), info.bitrateKbps(),
@@ -150,10 +146,6 @@ public class TrackImportService {
         return catalog.describe(track);
     }
 
-    private Artist findOrCreateArtist(String name) {
-        return artists.findFirstByNameIgnoreCase(name).orElseGet(() -> artists.save(new Artist(name, null)));
-    }
-
     private Album findOrCreateAlbum(TrackTags tags, Artist mainArtist) {
         return albums.findFirstByTitleIgnoreCaseAndArtists_NameIgnoreCase(tags.album(), mainArtist.getName())
                 .orElseGet(() -> {
@@ -161,10 +153,6 @@ public class TrackImportService {
                     created.getArtists().add(mainArtist);
                     return albums.save(created);
                 });
-    }
-
-    private Genre findOrCreateGenre(String name) {
-        return genres.findFirstByNameIgnoreCase(name).orElseGet(() -> genres.save(new Genre(name)));
     }
 
     private static Path writeTemp(InputStream in) {

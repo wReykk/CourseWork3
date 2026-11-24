@@ -94,12 +94,20 @@ public class Track {
         return title;
     }
 
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
     public Album getAlbum() {
         return album;
     }
 
     public Integer getTrackNumber() {
         return trackNumber;
+    }
+
+    public void setTrackNumber(Integer trackNumber) {
+        this.trackNumber = trackNumber;
     }
 
     public int getDurationSec() {

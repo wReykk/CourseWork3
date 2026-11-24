@@ -16,4 +16,7 @@ public interface PlaylistItemRepository extends JpaRepository<PlaylistItem, UUID
     /** Rows of {playlistId, count}; playlists without items are absent. */
     @Query("select i.playlistId, count(i) from PlaylistItem i where i.playlistId in :ids group by i.playlistId")
     List<Object[]> countByPlaylist(@Param("ids") Collection<UUID> ids);
+
+    @Query("select distinct i.playlistId from PlaylistItem i where i.track.id = :trackId")
+    List<UUID> findPlaylistIdsContaining(@Param("trackId") UUID trackId);
 }
