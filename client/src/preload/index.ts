@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC, type ResonanceBridge } from '@shared/bridge'
 
 /** The only door from the page to the system: exactly the calls listed in ResonanceBridge, nothing else. */
@@ -15,6 +15,13 @@ const bridge: ResonanceBridge = {
   state: {
     load: () => ipcRenderer.invoke(IPC.stateLoad),
     save: (snapshot) => ipcRenderer.invoke(IPC.stateSave, snapshot)
+  },
+  local: {
+    pickFiles: () => ipcRenderer.invoke(IPC.localPickFiles),
+    pickFolder: () => ipcRenderer.invoke(IPC.localPickFolder),
+    scan: (paths) => ipcRenderer.invoke(IPC.localScan, paths),
+    rescanSaved: () => ipcRenderer.invoke(IPC.localRescan),
+    pathForFile: (file) => webUtils.getPathForFile(file)
   },
   onBeforeQuit: (cb) => {
     ipcRenderer.on(IPC.beforeQuit, () => {

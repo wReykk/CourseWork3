@@ -1,6 +1,16 @@
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, protocol } from 'electron'
+import { LOCAL_SCHEME } from '@shared/localUrl'
 import { holdCloseForRenderer, registerIpc } from './ipc'
+import { AllowList } from './local/allowList'
+import { handleLocalRequest } from './local/protocol'
+
+// Must happen before `ready`: lets <audio> stream (and seek in) resonance-local:// files.
+protocol.registerSchemesAsPrivileged([
+  { scheme: LOCAL_SCHEME, privileges: { stream: true, supportFetchAPI: true, corsEnabled: true } }
+])
+
+const allow = new AllowList()
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -30,7 +40,8 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
-  registerIpc(app.getPath('userData'))
+  protocol.handle(LOCAL_SCHEME, (request) => handleLocalRequest(request, allow))
+  registerIpc(app.getPath('userData'), allow)
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
