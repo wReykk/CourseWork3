@@ -4,6 +4,7 @@ import { LOCAL_SCHEME } from '@shared/localUrl'
 import { holdCloseForRenderer, registerIpc } from './ipc'
 import { AllowList } from './local/allowList'
 import { handleLocalRequest } from './local/protocol'
+import { registerMediaKeys } from './mediaKeys'
 
 // Must happen before `ready`: lets <audio> stream (and seek in) resonance-local:// files.
 protocol.registerSchemesAsPrivileged([
@@ -30,6 +31,7 @@ function createWindow(): void {
   })
 
   holdCloseForRenderer(window)
+  registerMediaKeys(window)
 
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (!app.isPackaged && devUrl) {

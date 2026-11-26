@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC, type ResonanceBridge } from '@shared/bridge'
+import type { PlayerCommandId } from '@shared/types'
 
 /** The only door from the page to the system: exactly the calls listed in ResonanceBridge, nothing else. */
 const bridge: ResonanceBridge = {
@@ -22,6 +23,11 @@ const bridge: ResonanceBridge = {
     scan: (paths) => ipcRenderer.invoke(IPC.localScan, paths),
     rescanSaved: () => ipcRenderer.invoke(IPC.localRescan),
     pathForFile: (file) => webUtils.getPathForFile(file)
+  },
+  onMediaKey: (cb) => {
+    const listener = (_e: Electron.IpcRendererEvent, command: PlayerCommandId) => cb(command)
+    ipcRenderer.on(IPC.mediaKey, listener)
+    return () => ipcRenderer.removeListener(IPC.mediaKey, listener)
   },
   onBeforeQuit: (cb) => {
     ipcRenderer.on(IPC.beforeQuit, () => {
