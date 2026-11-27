@@ -49,6 +49,8 @@ export interface ResonanceBridge {
   config: ConfigBridge
   state: StateBridge
   local: LocalFilesBridge
+  /** Save dialog, then writes `content` (UTF-8) to the chosen file; false when the user cancelled. */
+  saveFile(options: { defaultName: string; content: string }): Promise<boolean>
   /** Keyboard media keys, delivered even when the window is in the background. Returns an unsubscribe. */
   onMediaKey(cb: (command: PlayerCommandId) => void): () => void
   /** `cb` runs before the window closes; the main process waits for it at most 2 seconds. */
@@ -69,6 +71,7 @@ export const IPC = {
   localScan: 'local:scan',
   localRescan: 'local:rescan',
   mediaKey: 'app:media-key',
+  saveFile: 'app:save-file',
   beforeQuit: 'app:before-quit',
   beforeQuitDone: 'app:before-quit-done'
 } as const

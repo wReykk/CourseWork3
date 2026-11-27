@@ -5,6 +5,7 @@ import { holdCloseForRenderer, registerIpc } from './ipc'
 import { AllowList } from './local/allowList'
 import { handleLocalRequest } from './local/protocol'
 import { registerMediaKeys } from './mediaKeys'
+import { registerSaveFile } from './exportM3u'
 
 // Must happen before `ready`: lets <audio> stream (and seek in) resonance-local:// files.
 protocol.registerSchemesAsPrivileged([
@@ -44,6 +45,7 @@ function createWindow(): void {
 void app.whenReady().then(() => {
   protocol.handle(LOCAL_SCHEME, (request) => handleLocalRequest(request, allow))
   registerIpc(app.getPath('userData'), allow)
+  registerSaveFile()
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

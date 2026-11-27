@@ -841,3 +841,49 @@ h3 {
 .drop-zone--active {
   outline-color: var(--accent);
 }
+
+/* ---------- playlists ---------- */
+
+.sidebar__playlists {
+  display: grid;
+  gap: 6px;
+}
+
+.sidebar__heading {
+  margin: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.sidebar__actions {
+  display: grid;
+  justify-items: start;
+}
+
+.playlist-head {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.playlist-head__title {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  cursor: text;
+  border-radius: 6px;
+}
+
+.playlist-head__title:hover {
+  background: var(--surface-sunk);
+}
+
+.playlist-head__input {
+  font-size: 26px;
+  font-weight: 600;
+  width: min(560px, 100%);
+}
+
+.tracks__row[draggable='true'] {
+  cursor: grab;
+}

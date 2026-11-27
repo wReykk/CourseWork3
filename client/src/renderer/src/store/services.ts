@@ -11,6 +11,8 @@ import type { PlayableItem } from '@renderer/audio/types'
 import { EqualizerModel } from '@renderer/equalizer/EqualizerModel'
 import { PresetStore } from '@renderer/equalizer/presets'
 import { LocalLibrary } from '@renderer/library/localLibrary'
+import { PlaylistEditor } from '@renderer/playlists/PlaylistEditor'
+import { PlaylistLibrary } from '@renderer/playlists/PlaylistLibrary'
 import { PlaybackQueue } from '@renderer/playback/PlaybackQueue'
 import { PlayerController } from '@renderer/playback/PlayerController'
 import { fromSnapshot } from '@renderer/playback/PlayerMemento'
@@ -33,6 +35,9 @@ export interface Services {
   eq: EqualizerModel
   presets: PresetStore
   local: LocalLibrary
+  /** The one playlist editor (the open playlist page). */
+  editor: PlaylistEditor
+  playlists: PlaylistLibrary
   serverUrl(): string
   setServerUrl(url: string): Promise<void>
   /** Startup: settings, session, restored player state, autosave. Safe to call twice. */
@@ -74,6 +79,9 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
     loggedIn: () => session.user !== null
   })
   const presets = new PresetStore(api.eq, bridge.config)
+  const notifyError = (message: string) => store?.getState().notify(message, 'error')
+  const editor = new PlaylistEditor(api.playlists, notifyError)
+  const playlists = new PlaylistLibrary(api.playlists, editor, (message, kind) => store?.getState().notify(message, kind))
   const local = new LocalLibrary(bridge.local, (message, kind) => store?.getState().notify(message, kind))
 
   const resolveQueueItem = async (dto: QueueItemDto): Promise<PlayableItem | null> => {
@@ -115,6 +123,8 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
     eq,
     presets,
     local,
+    editor,
+    playlists,
     serverUrl: baseUrl,
     async setServerUrl(url) {
       serverUrl = url.trim().replace(/\/+$/, '')
