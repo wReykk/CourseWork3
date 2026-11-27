@@ -435,3 +435,409 @@ h3 {
     opacity: 0;
   }
 }
+
+/* ---------- pages ---------- */
+
+.page {
+  display: grid;
+  gap: 20px;
+  align-content: start;
+  max-width: 1180px;
+}
+
+.page__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.page__head h1 {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+
+.page__head--stack {
+  display: grid;
+  justify-content: stretch;
+  gap: 10px;
+}
+
+.section-title {
+  font-size: 18px;
+  margin-top: 8px;
+}
+
+.bio {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--ink-soft);
+}
+
+.toolbar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.tab {
+  font: inherit;
+  font-weight: 500;
+  border: none;
+  background: none;
+  color: var(--ink-soft);
+  padding: 8px 12px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+}
+
+.tab[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+.chips,
+.inline-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.chip {
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.plain-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.link-button--large {
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.search-input {
+  max-width: 560px;
+  font-size: 17px;
+  padding: 11px 14px;
+}
+
+/* ---------- track table ---------- */
+
+.tracks {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.tracks__head,
+.tracks__row {
+  display: grid;
+  grid-template-columns: 40px minmax(180px, 3fr) minmax(120px, 2fr) 64px 72px minmax(48px, auto);
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+}
+
+.tracks__head {
+  font-size: 12px;
+  color: var(--ink-soft);
+  border-bottom: 1px solid var(--line);
+}
+
+.tracks__row {
+  border-radius: 8px;
+  cursor: default;
+  user-select: none;
+}
+
+.tracks__row:hover {
+  background: var(--surface);
+}
+
+.tracks__row[data-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.tracks__row--playing .tracks__name,
+.tracks__row--playing .tracks__index {
+  color: var(--playing);
+  font-weight: 600;
+}
+
+.tracks__index,
+.tracks__format,
+.tracks__num {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.tracks__num {
+  text-align: right;
+}
+
+.tracks__title {
+  display: grid;
+  min-width: 0;
+}
+
+.tracks__name,
+.tracks__artist,
+.tracks__album {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tracks__artist {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.tracks__album {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.tracks__album .link-button {
+  color: inherit;
+}
+
+.tracks__end {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.like {
+  font: inherit;
+  font-size: 17px;
+  border: none;
+  background: none;
+  color: var(--ink-soft);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+.like--on {
+  color: var(--accent);
+}
+
+/* ---------- menus and dialogs ---------- */
+
+.menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 230px;
+  display: grid;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgb(18 32 34 / 0.16);
+}
+
+.menu__item {
+  font: inherit;
+  text-align: left;
+  border: none;
+  background: none;
+  color: var(--ink);
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.menu__item:hover,
+.menu__item:focus-visible {
+  background: var(--surface-sunk);
+  outline: none;
+}
+
+.menu__item[aria-expanded]::after {
+  content: ' ▸';
+  color: var(--ink-soft);
+}
+
+.menu__sub {
+  display: grid;
+  margin: 2px 0 4px 12px;
+  padding-left: 6px;
+  border-left: 2px solid var(--accent-soft);
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: grid;
+  place-items: center;
+  background: rgb(18 26 28 / 0.32);
+}
+
+.dialog {
+  width: min(460px, calc(100vw - 32px));
+  display: grid;
+  gap: 14px;
+  padding: 22px 24px;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 14px;
+  justify-items: start;
+}
+
+.dialog__title {
+  font-size: 20px;
+}
+
+.dialog .field,
+.dialog form {
+  width: 100%;
+}
+
+.dialog__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.details {
+  margin: 0;
+  display: grid;
+  gap: 6px;
+  width: 100%;
+}
+
+.details > div {
+  display: grid;
+  grid-template-columns: 170px 1fr;
+  gap: 12px;
+}
+
+.details dt {
+  color: var(--ink-soft);
+}
+
+.details dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+/* ---------- covers and albums ---------- */
+
+.cover {
+  display: block;
+  object-fit: cover;
+  border-radius: 8px;
+  flex: none;
+}
+
+.cover--empty {
+  display: grid;
+  place-items: center;
+  background: var(--surface-sunk);
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.album-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 22px 18px;
+}
+
+.album-card {
+  font: inherit;
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  text-align: left;
+  border: none;
+  background: none;
+  color: var(--ink);
+  padding: 0;
+  cursor: pointer;
+}
+
+.album-card .cover {
+  width: 100% !important;
+  height: auto !important;
+  aspect-ratio: 1;
+  margin-bottom: 6px;
+}
+
+.album-card__title {
+  font-weight: 600;
+}
+
+.album-card__meta {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.hero {
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+}
+
+.hero__text {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.hero__text h1 {
+  font-size: 34px;
+  letter-spacing: -0.02em;
+}
+
+.hero__meta {
+  margin: 0;
+  font-size: 16px;
+}
+
+/* ---------- local files ---------- */
+
+.drop-zone {
+  border-radius: 14px;
+  outline: 2px dashed transparent;
+  outline-offset: 8px;
+}
+
+.drop-zone--active {
+  outline-color: var(--accent);
+}

@@ -47,6 +47,56 @@ export const uk = {
     toLight: 'Світла тема'
   },
 
+  tracks: {
+    number: '№',
+    title: 'Назва',
+    album: 'Альбом',
+    format: 'Формат',
+    duration: 'Тривалість',
+    play: 'Відтворити',
+    playNext: 'Відтворити наступним',
+    addToQueue: 'Додати в чергу',
+    addToPlaylist: 'Додати до плейлиста',
+    like: 'Вподобати',
+    unlike: 'Прибрати з вподобаних',
+    fileInfo: 'Відомості про файл',
+    codec: 'Кодек',
+    bitrate: 'Бітрейт',
+    sampleRate: 'Частота дискретизації',
+    size: 'Розмір',
+    path: 'Шлях',
+    unknown: 'невідомо',
+    empty: 'Тут поки порожньо'
+  },
+
+  catalog: {
+    tracks: 'Треки',
+    albums: 'Альбоми',
+    artists: 'Виконавці',
+    allGenres: 'Усі жанри',
+    loadMore: 'Показати ще',
+    playAll: 'Відтворити все',
+    topTracks: 'Популярні треки',
+    year: 'Рік',
+    searchPlaceholder: 'Назва треку, виконавець або альбом',
+    searchHint: 'Введіть щонайменше 2 символи',
+    nothingFound: 'Нічого не знайдено',
+    emptyCatalog: 'Каталог порожній. Адміністратор може завантажити треки в розділі «Адміністрування»'
+  },
+
+  library: {
+    likesEmpty: 'Ви ще нічого не вподобали. Натисніть ♡ біля треку',
+    historyEmpty: 'Історія порожня: тут з’являться прослухані треки',
+    playedAt: 'Прослухано',
+    addFiles: 'Додати файли',
+    addFolder: 'Додати папку',
+    rescan: 'Оновити',
+    dropHint: 'Перетягніть сюди аудіофайли або папки',
+    localEmpty: 'Додайте файли або папку з музикою з цього комп’ютера',
+    skipped: (count: number, names: string) => `Пропущено ${count} файл(ів): ${names}`,
+    added: (count: number) => `Додано треків: ${count}`
+  },
+
   close: 'Закрити',
   comingSoon: 'Розділ з’явиться незабаром',
 
