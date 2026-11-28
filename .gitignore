@@ -1,0 +1,8 @@
+node_modules/
+server/target/
+server/.env.local
+server/storage/
+client/out/
+client/dist/
+.idea/
+*.log
