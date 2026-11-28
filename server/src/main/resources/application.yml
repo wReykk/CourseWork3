@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: resonance
+  config:
+    import: optional:file:.env.local[.properties]
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/resonance}
+    username: ${DB_USER:resonance}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  servlet:
+    multipart:
+      max-file-size: 200MB
+      max-request-size: 1GB
+
+server:
+  port: ${PORT:8080}
+
+resonance:
+  storage-dir: ${STORAGE_DIR:./storage}
+  jwt:
+    secret: ${JWT_SECRET}
+    access-ttl: 15m
+    refresh-ttl: 7d
+  admin:
+    email: ${ADMIN_EMAIL:admin@resonance.local}
+    password: ${ADMIN_PASSWORD}

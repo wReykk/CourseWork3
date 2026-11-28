@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:postgresql://localhost:5432/resonance_test}
+  flyway:
+    clean-disabled: false
+
+resonance:
+  storage-dir: target/test-storage
+  jwt:
+    secret: test-secret-test-secret-test-secret-0123456789
+  admin:
+    email: admin@resonance.local
+    password: admin-test-password
