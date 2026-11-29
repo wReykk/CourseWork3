@@ -10,5 +10,7 @@ public interface ArtistRepository extends JpaRepository<Artist, UUID> {
 
     Optional<Artist> findByName(String name);
 
+    Optional<Artist> findFirstByNameIgnoreCase(String name);
+
     List<Artist> findByIdIn(Collection<UUID> ids);
 }

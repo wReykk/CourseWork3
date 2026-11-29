@@ -29,6 +29,16 @@ public class ApiException extends RuntimeException {
         return new ApiException(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message);
     }
 
+    public static ApiException unsupportedFormat() {
+        return new ApiException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_FORMAT",
+                "Непідтримуваний або пошкоджений аудіофайл");
+    }
+
+    public static ApiException storageError() {
+        return new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "STORAGE_ERROR",
+                "Не вдалося зберегти файл на сервері");
+    }
+
     public static ApiException invalidToken() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN", "Недійсний або прострочений токен");
     }
