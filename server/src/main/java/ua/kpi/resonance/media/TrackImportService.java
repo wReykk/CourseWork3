@@ -109,7 +109,7 @@ public class TrackImportService {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
+                if (status == STATUS_ROLLED_BACK) {
                     savedFiles.forEach(storage::delete);
                 }
             }
