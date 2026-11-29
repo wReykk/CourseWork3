@@ -117,6 +117,11 @@ public class CatalogService {
         return trackDto(track, false);
     }
 
+    /** Maps tracks to their API representation for one user with a single batched "liked" lookup. */
+    public List<TrackDto> describeAll(List<Track> list, UUID userId) {
+        return trackDtos(list, userId);
+    }
+
     private static Pageable pageable(int page, int size, Sort sort) {
         return PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), MAX_PAGE_SIZE), sort);
     }
