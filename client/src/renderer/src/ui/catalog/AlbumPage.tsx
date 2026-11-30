@@ -1,6 +1,6 @@
 import { useAppState, useServices } from '@renderer/store/services'
 import { Cover } from '../common/Cover'
-import { formatDuration } from '../common/format'
+import { formatDuration, tracksWord } from '../common/format'
 import { useLoad } from '../common/hooks'
 import { uk } from '../strings'
 import { TrackList, type TrackListProps } from '../tracks/TrackList'
@@ -37,7 +37,7 @@ export function AlbumPage({ id, playlistProps }: { id: string; playlistProps?: P
             ))}
           </p>
           <p className="hint">
-            {[a.releaseYear, `${a.tracks.length} ${uk.catalog.tracks.toLowerCase()}`, formatDuration(total)]
+            {[a.releaseYear, `${a.tracks.length} ${tracksWord(a.tracks.length)}`, formatDuration(total)]
               .filter(Boolean)
               .join(', ')}
           </p>
