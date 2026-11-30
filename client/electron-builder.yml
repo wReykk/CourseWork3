@@ -4,6 +4,10 @@ copyright: Copyright © 2026 drew
 directories:
   output: dist
   buildResources: build
+# Only the Ukrainian and English Chromium language packs: saves ~47 MB (НФВ-11).
+electronLanguages:
+  - uk
+  - en-US
 files:
   - out/**
   - package.json
