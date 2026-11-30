@@ -72,8 +72,9 @@ export function createAppStore(deps: AppStoreDeps): AppStore {
     },
     logout: async () => {
       deps.player.dropCatalogItems()
-      await deps.session.logout()
+      // Leave 'online' first: a session that drops its user while online is taken for an expired one.
       set({ user: null, mode: 'auth', route: { name: 'home' } })
+      await deps.session.logout()
     }
   }))
 }

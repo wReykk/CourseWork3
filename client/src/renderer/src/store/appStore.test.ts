@@ -42,6 +42,19 @@ describe('appStore', () => {
     expect(queue.list.map((e) => e.item)).toEqual([local])
   })
 
+  it('a normal logout is already in auth mode when the session forgets the user', async () => {
+    const { store, session } = setup()
+    let modeDuringLogout: string | null = null
+    session.logout.mockImplementation(async () => {
+      modeDuringLogout = store.getState().mode
+    })
+
+    await store.getState().logout()
+
+    // Session listeners treat "user gone while online" as an expired session; a normal logout must not look like one.
+    expect(modeDuringLogout).toBe('auth')
+  })
+
   it('navigate, toasts and theme', async () => {
     const { store, saveTheme } = setup()
 
