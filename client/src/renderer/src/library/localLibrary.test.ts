@@ -169,6 +169,15 @@ describe('localLibrary', () => {
       expect(cfg.saved.localRemoved).toEqual([])
     })
 
+    it('find gives the track as the list shows it (with the edit), or undefined', async () => {
+      const library = new LocalLibrary(bridge({ tracks: [track(A)], skipped: [] }), vi.fn(), config())
+      await library.addFiles()
+      await library.edit(A, { title: 'Нова', artist: 'R', album: null })
+
+      expect(library.find(A)?.title).toBe('Нова')
+      expect(library.find(B)).toBeUndefined()
+    })
+
     it('apply puts the edit on a track found elsewhere (a restored queue)', async () => {
       const library = new LocalLibrary(
         bridge({ tracks: [], skipped: [] }),

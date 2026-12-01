@@ -112,6 +112,25 @@ export class PlaybackQueue {
     this.emit()
   }
 
+  /**
+   * Swaps items for updated versions (a local track renamed in the library) without touching the order, the
+   * keys or what is current. `update` returns the same object when nothing changes.
+   */
+  replaceItems(update: (item: PlayableItem) => PlayableItem): void {
+    const swapped = new Map<QueueEntry, QueueEntry>()
+    const swap = (e: QueueEntry) => {
+      const item = update(e.item)
+      if (item === e.item) return e
+      const next = swapped.get(e) ?? { key: e.key, item }
+      swapped.set(e, next)
+      return next
+    }
+    this.entries = this.entries.map(swap)
+    this.queued = this.queued.map(swap)
+    this.currentEntry = this.currentEntry ? swap(this.currentEntry) : null
+    if (swapped.size > 0) this.emit()
+  }
+
   onChange(cb: () => void): () => void {
     this.listeners.add(cb)
     return () => this.listeners.delete(cb)

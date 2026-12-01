@@ -84,6 +84,8 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
   const playlists = new PlaylistLibrary(api.playlists, editor, (message, kind) => store?.getState().notify(message, kind))
   const notify = (message: string, kind?: 'info' | 'error') => store?.getState().notify(message, kind)
   const local = new LocalLibrary(bridge.local, notify, bridge.config)
+  // A local track renamed in the library gets its new name in the player bar and the queue right away.
+  local.onChange(() => player.updateLocalTracks((path) => local.find(path)))
 
   const resolveQueueItem = async (dto: QueueItemDto): Promise<PlayableItem | null> => {
     if (dto.kind === 'LOCAL') {
