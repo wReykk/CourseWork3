@@ -1,0 +1,36 @@
+:root[data-theme='light'],
+[data-theme='light'] {
+  --bg: #ffffff;
+  --surface: #f3f4f6;
+  --text: #111827;
+  --text-muted: #6b7280;
+  --accent: #6d28d9;
+  --border: #e5e7eb;
+}
+
+:root[data-theme='dark'],
+[data-theme='dark'] {
+  --bg: #121212;
+  --surface: #1e1e1e;
+  --text: #f3f4f6;
+  --text-muted: #9ca3af;
+  --accent: #a78bfa;
+  --border: #2e2e2e;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+.app {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+}
