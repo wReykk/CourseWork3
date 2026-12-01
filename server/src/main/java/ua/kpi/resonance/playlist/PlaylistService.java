@@ -60,12 +60,26 @@ public class PlaylistService {
     }
 
     public PlaylistDto create(UUID ownerId, CreatePlaylistRequest req) {
-        String title = req.title() == null ? "" : req.title().strip();
-        if (title.isEmpty()) {
-            title = "Мій плейлист №" + (playlists.countByOwnerId(ownerId) + 1);
+        return createWithTracks(ownerId, req.title(), req.description(), List.of());
+    }
+
+    /** Creates a playlist already filled with {@code tracks} in this order (used by M3U import). */
+    public PlaylistDto createWithTracks(UUID ownerId, String title, List<Track> tracks) {
+        return createWithTracks(ownerId, title, null, tracks);
+    }
+
+    private PlaylistDto createWithTracks(UUID ownerId, String title, String description, List<Track> tracks) {
+        String name = title == null ? "" : title.strip();
+        if (name.isEmpty()) {
+            name = "Мій плейлист №" + (playlists.countByOwnerId(ownerId) + 1);
         }
-        Playlist playlist = playlists.saveAndFlush(new Playlist(ownerId, title, req.description()));
-        return toDto(playlist, List.of(), ownerId);
+        Playlist playlist = playlists.saveAndFlush(new Playlist(ownerId, name, description));
+        List<PlaylistItem> created = new ArrayList<>();
+        for (int i = 0; i < tracks.size(); i++) {
+            created.add(new PlaylistItem(playlist.getId(), tracks.get(i), i));
+        }
+        items.saveAll(created);
+        return toDto(playlist, created, ownerId);
     }
 
     public PlaylistDto update(UUID ownerId, UUID playlistId, UpdatePlaylistRequest req) {
