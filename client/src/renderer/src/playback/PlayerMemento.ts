@@ -6,6 +6,8 @@ export type PlayerSnapshot = PlayerStateDto
 
 interface MementoState {
   items: QueueItemDto[]
+  /** "Відтворити наступним" / "Додати в чергу", in play order. */
+  upNext: QueueItemDto[]
   currentIndex: number
   positionSec: number
   volume: number
@@ -23,7 +25,11 @@ export class PlayerMemento {
 
   /** @internal for PlayerController */
   static capture(state: MementoState): PlayerMemento {
-    return new PlayerMemento({ ...state, items: state.items.map((i) => ({ ...i })) })
+    return new PlayerMemento({
+      ...state,
+      items: state.items.map((i) => ({ ...i })),
+      upNext: state.upNext.map((i) => ({ ...i }))
+    })
   }
 
   /** @internal for PlayerController and this module */
@@ -51,6 +57,7 @@ export function toSnapshot(m: PlayerMemento, eq: EqStateDto | null, updatedAt: s
     shuffle: s.shuffle,
     repeatMode: s.repeat,
     queue: s.items,
+    upNext: s.upNext,
     eq,
     updatedAt
   }
@@ -67,6 +74,7 @@ export function fromSnapshot(s: PlayerSnapshot): PlayerMemento {
   }
   return PlayerMemento.capture({
     items: queue,
+    upNext: Array.isArray(s.upNext) ? s.upNext : [],
     currentIndex: Math.max(currentIndex, 0),
     positionSec: Number.isFinite(s.positionSec) ? Math.max(s.positionSec, 0) : 0,
     volume: Number.isFinite(s.volume) ? Math.min(Math.max(s.volume, 0), 1) : 1,

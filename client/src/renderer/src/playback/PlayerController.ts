@@ -165,7 +165,7 @@ export class PlayerController {
   }
 
   /**
-   * Snapshot of what plays (list, current track, position, volume, modes) for saving on exit. A track
+   * Snapshot of what plays (list, up-next queue, current track, position, volume, modes) for saving on exit. A track
    * queued with "Відтворити наступним" that is playing right now is kept as the first item.
    */
   createMemento(): PlayerMemento {
@@ -180,6 +180,7 @@ export class PlayerController {
     }
     return PlayerMemento.capture({
       items,
+      upNext: queue.upNext.map((e) => toQueueItem(e.item)),
       currentIndex,
       positionSec: current ? facade.position : 0,
       volume: facade.volume,
@@ -195,7 +196,9 @@ export class PlayerController {
   async restore(m: PlayerMemento, resolve: (item: QueueItemDto) => Promise<PlayableItem | null>): Promise<void> {
     const { facade, queue } = this.deps
     const saved = PlayerMemento.read(m)
-    const resolved = await mapLimited(saved.items, RESOLVE_CONCURRENCY, (dto) => resolve(dto).catch(() => null))
+    const resolveAll = (dtos: QueueItemDto[]) =>
+      mapLimited(dtos, RESOLVE_CONCURRENCY, (dto) => resolve(dto).catch(() => null))
+    const [resolved, upNext] = await Promise.all([resolveAll(saved.items), resolveAll(saved.upNext)])
     const items: PlayableItem[] = []
     let start = -1
     resolved.forEach((item, i) => {
@@ -208,6 +211,7 @@ export class PlayerController {
     queue.setShuffle(saved.shuffle)
     queue.setRepeat(saved.repeat)
     queue.setList(items, Math.max(start, 0))
+    queue.addToQueue(upNext.filter((item): item is PlayableItem => item !== null))
     const entry = queue.current
     if (entry) {
       try {

@@ -149,6 +149,8 @@ export interface PlayerStateDto {
   shuffle: boolean
   repeatMode: RepeatMode
   queue: QueueItemDto[]
+  /** Tracks queued with "Відтворити наступним" / "Додати в чергу"; absent in states saved by older versions. */
+  upNext?: QueueItemDto[]
   eq: EqStateDto | null
   updatedAt: ISODate
 }
