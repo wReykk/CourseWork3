@@ -173,6 +173,9 @@ class PlaylistControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         send(patch("/api/playlists/" + id + "/items"), bearer,
                 "{\"version\":1,\"operations\":[{\"type\":\"NOPE\"}]}").andExpect(status().isBadRequest());
+        send(patch("/api/playlists/" + id + "/items"), bearer, "{\"version\":1,\"operations\":[null]}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
         send(get("/api/playlists/" + id), bearer, null).andExpect(jsonPath("$.items.length()").value(2))
                 .andExpect(jsonPath("$.version").value(1));
     }

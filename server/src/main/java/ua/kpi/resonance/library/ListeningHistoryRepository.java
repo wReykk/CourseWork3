@@ -8,6 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ListeningHistoryRepository extends JpaRepository<ListeningHistoryEntry, UUID> {
 
-    @EntityGraph(attributePaths = "track")
+    @EntityGraph(attributePaths = {"track", "track.album"})
     List<ListeningHistoryEntry> findByUserIdOrderByPlayedAtDescIdAsc(UUID userId, Pageable pageable);
 }
