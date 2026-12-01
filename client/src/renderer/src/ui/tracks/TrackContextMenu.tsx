@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { PlayableItem } from '@renderer/audio/types'
 import { uk } from '../strings'
+
+/** Gap between the menu and the window edge, px. */
+const EDGE = 8
 
 export interface PlaylistTarget {
   id: string
@@ -16,9 +19,15 @@ export interface TrackMenuActions {
   showInfo(): void
   playlistTargets?: PlaylistTarget[]
   addToPlaylist?(playlistId: string): void
+  /** Local files only: rename inside the app / remove from "Локальні файли". */
+  editLocal?(): void
+  removeLocal?(): void
 }
 
-/** Right-click menu of a track row. Catalog-only actions (playlists, likes) are absent for local files. */
+/**
+ * Right-click menu of a track row. Catalog-only actions (playlists, likes) are absent for local files; editing
+ * and removing from the library exist only for local files.
+ */
 export function TrackContextMenu({
   item,
   x,
@@ -34,7 +43,19 @@ export function TrackContextMenu({
 }) {
   const ref = useRef<HTMLDivElement>(null)
   const [submenu, setSubmenu] = useState(false)
+  const [position, setPosition] = useState({ left: x, top: y })
   const catalog = item.kind === 'CATALOG'
+
+  // Opened near the window's right or bottom edge, the menu moves so that all of it stays visible.
+  useLayoutEffect(() => {
+    const menu = ref.current
+    if (!menu) return
+    const { width, height } = menu.getBoundingClientRect()
+    setPosition({
+      left: Math.max(EDGE, Math.min(x, window.innerWidth - width - EDGE)),
+      top: Math.max(EDGE, Math.min(y, window.innerHeight - height - EDGE))
+    })
+  }, [x, y, submenu])
 
   useEffect(() => {
     const close = (e: MouseEvent) => {
@@ -56,7 +77,7 @@ export function TrackContextMenu({
   }
 
   return (
-    <div ref={ref} className="menu" role="menu" style={{ left: x, top: y }}>
+    <div ref={ref} className="menu" role="menu" style={position}>
       <MenuItem label={uk.tracks.play} onClick={run(actions.play)} />
       <MenuItem label={uk.tracks.playNext} onClick={run(actions.playNext)} />
       <MenuItem label={uk.tracks.addToQueue} onClick={run(actions.addToQueue)} />
@@ -76,6 +97,8 @@ export function TrackContextMenu({
         <MenuItem label={actions.liked ? uk.tracks.unlike : uk.tracks.like} onClick={run(actions.toggleLike)} />
       )}
       <MenuItem label={uk.tracks.fileInfo} onClick={run(actions.showInfo)} />
+      {!catalog && actions.editLocal && <MenuItem label={uk.library.edit} onClick={run(actions.editLocal)} />}
+      {!catalog && actions.removeLocal && <MenuItem label={uk.library.remove} onClick={run(actions.removeLocal)} />}
     </div>
   )
 }

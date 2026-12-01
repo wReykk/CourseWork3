@@ -3,13 +3,17 @@
  * through IPC handlers, preload exposes it, renderer calls it.
  */
 import type { EqPresetDto, PlayerStateDto } from './dto'
-import type { PlayerCommandId, ScanResult } from './types'
+import type { LocalTrackEdit, PlayerCommandId, ScanResult } from './types'
 
 export interface AppConfig {
   serverUrl: string
   theme: 'light' | 'dark'
   localFolders: string[]
   cachedPresets: EqPresetDto[]
+  /** Local tracks renamed inside the app, by file path (the files keep their own tags). */
+  localEdits: Record<string, LocalTrackEdit>
+  /** Paths removed from "Локальні файли" (the files stay on disk; adding them again brings them back). */
+  localRemoved: string[]
 }
 
 /** The player state as the server stores it; local items carry `localPath`. */

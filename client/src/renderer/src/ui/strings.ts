@@ -96,7 +96,16 @@ export const uk = {
     dropHint: 'Перетягніть сюди аудіофайли або папки',
     localEmpty: 'Додайте файли або папку з музикою з цього комп’ютера',
     skipped: (count: number, names: string) => `Пропущено ${count} файл(ів): ${names}`,
-    added: (count: number) => `Додано треків: ${count}`
+    added: (count: number) => `Додано треків: ${count}`,
+    edit: 'Редагувати відомості',
+    editTitle: 'Відомості про трек',
+    editHint: 'Зміни зберігаються лише в Resonance — сам файл на диску не змінюється',
+    artist: 'Виконавець',
+    save: 'Зберегти',
+    reset: 'Відновити з файлу',
+    remove: 'Прибрати з бібліотеки',
+    confirmRemove: (title: string) => `Прибрати «${title}» з бібліотеки? Файл залишиться на диску`,
+    removed: (title: string) => `«${title}» прибрано з бібліотеки`
   },
 
   playlists: {

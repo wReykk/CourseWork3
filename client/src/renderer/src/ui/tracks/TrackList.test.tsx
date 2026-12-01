@@ -110,4 +110,27 @@ describe('TrackList', () => {
 
     expect(screen.getByText('2:05')).toBeInTheDocument()
   })
+
+  it('a local track can be edited or removed from its menu', async () => {
+    const onEditLocal = vi.fn()
+    const onRemoveLocal = vi.fn()
+    renderList(undefined, { onEditLocal, onRemoveLocal })
+
+    fireEvent.contextMenu(screen.getByText('Локальна'))
+    await userEvent.click(screen.getByRole('menuitem', { name: uk.library.edit }))
+    fireEvent.contextMenu(screen.getByText('Локальна'))
+    await userEvent.click(screen.getByRole('menuitem', { name: uk.library.remove }))
+
+    expect(onEditLocal).toHaveBeenCalledWith(expect.objectContaining({ title: 'Локальна' }))
+    expect(onRemoveLocal).toHaveBeenCalledWith(expect.objectContaining({ title: 'Локальна' }))
+  })
+
+  it('catalog tracks have no local edit or remove items', () => {
+    renderList(undefined, { onEditLocal: vi.fn(), onRemoveLocal: vi.fn() })
+
+    fireEvent.contextMenu(screen.getByText('Трек a'))
+
+    expect(screen.queryByRole('menuitem', { name: uk.library.edit })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: uk.library.remove })).toBeNull()
+  })
 })

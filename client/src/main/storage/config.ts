@@ -1,12 +1,15 @@
 import { join } from 'node:path'
 import type { AppConfig } from '@shared/bridge'
+import type { LocalTrackEdit } from '@shared/types'
 import { readJson, writeAtomic } from './files'
 
 export const DEFAULT_CONFIG: AppConfig = Object.freeze({
   serverUrl: 'http://localhost:8080',
   theme: 'light',
   localFolders: [],
-  cachedPresets: []
+  cachedPresets: [],
+  localEdits: {},
+  localRemoved: []
 }) as AppConfig
 
 const FILE = 'config.json'
@@ -21,7 +24,9 @@ export async function readConfig(dir: string): Promise<AppConfig> {
     localFolders: stringArray(stored['localFolders']),
     cachedPresets: Array.isArray(stored['cachedPresets'])
       ? (stored['cachedPresets'] as AppConfig['cachedPresets'])
-      : []
+      : [],
+    localEdits: localEdits(stored['localEdits']),
+    localRemoved: stringArray(stored['localRemoved'])
   }
 }
 
@@ -33,4 +38,17 @@ export async function updateConfig(dir: string, patch: Partial<AppConfig>): Prom
 
 function stringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+}
+
+function localEdits(value: unknown): Record<string, LocalTrackEdit> {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
+  const edits: Record<string, LocalTrackEdit> = {}
+  for (const [path, edit] of Object.entries(value as Record<string, unknown>)) {
+    if (edit === null || typeof edit !== 'object') continue
+    const { title, artist, album } = edit as Record<string, unknown>
+    if (typeof title === 'string' && typeof artist === 'string' && (typeof album === 'string' || album === null)) {
+      edits[path] = { title, artist, album }
+    }
+  }
+  return edits
 }

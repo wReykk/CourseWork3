@@ -1,11 +1,13 @@
 import { useState, type DragEvent } from 'react'
 import type { PlayableItem } from '@renderer/audio/types'
 import { useServices } from '@renderer/store/services'
+import type { LocalTrack } from '@shared/types'
 import { formatDate } from '../common/format'
 import { useLoad, useModel } from '../common/hooks'
 import { uk } from '../strings'
 import { TrackList, type TrackListProps } from '../tracks/TrackList'
 import { catalogItems, usePlayback } from '../tracks/usePlayback'
+import { LocalTrackDialog } from './LocalTrackDialog'
 
 type PlaylistProps = Pick<TrackListProps, 'playlistTargets' | 'onAddToPlaylist'>
 
@@ -60,16 +62,26 @@ export function HistoryPage({ playlistProps }: { playlistProps?: PlaylistProps }
   )
 }
 
-/** Files from this computer (ФВ-10): dialogs, drag and drop, saved folders. Works offline. */
+/**
+ * Files from this computer (ФВ-10): dialogs, drag and drop, saved folders. Works offline. A track can be renamed
+ * or removed from this list; both stay inside the app, the files on disk are not touched.
+ */
 export function LocalFilesPage() {
-  const { local, bridge } = useServices()
+  const { local, bridge, store } = useServices()
   const { play, playingId } = usePlayback()
   const tracks = useModel(
     (cb) => local.onChange(cb),
     () => local.tracksSnapshot
   )
   const [dragging, setDragging] = useState(false)
+  const [editing, setEditing] = useState<LocalTrack | null>(null)
   const items: PlayableItem[] = tracks.map((track) => ({ kind: 'LOCAL', track }))
+
+  async function remove(track: LocalTrack) {
+    if (!window.confirm(uk.library.confirmRemove(track.title))) return
+    await local.remove(track.path)
+    store.getState().notify(uk.library.removed(track.title))
+  }
 
   function onDrop(e: DragEvent) {
     e.preventDefault()
@@ -106,8 +118,15 @@ export function LocalFilesPage() {
       {items.length === 0 ? (
         <p className="empty">{uk.library.localEmpty}</p>
       ) : (
-        <TrackList items={items} onPlay={(i) => play(items, i)} playingTrackId={playingId} />
+        <TrackList
+          items={items}
+          onPlay={(i) => play(items, i)}
+          playingTrackId={playingId}
+          onEditLocal={setEditing}
+          onRemoveLocal={(track) => void remove(track)}
+        />
       )}
+      {editing && <LocalTrackDialog track={editing} onClose={() => setEditing(null)} />}
     </section>
   )
 }

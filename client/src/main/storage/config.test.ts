@@ -17,7 +17,9 @@ describe('config', () => {
       serverUrl: 'http://localhost:8080',
       theme: 'light',
       localFolders: [],
-      cachedPresets: []
+      cachedPresets: [],
+      localEdits: {},
+      localRemoved: []
     })
   })
 
@@ -39,5 +41,23 @@ describe('config', () => {
     await writeFile(join(dir, 'config.json'), JSON.stringify({ theme: 'purple', serverUrl: 5, extra: 1 }))
 
     await expect(readConfig(dir)).resolves.toEqual(DEFAULT_CONFIG)
+  })
+  it('local edits and removed paths are kept, broken entries dropped', async () => {
+    await writeFile(
+      join(dir, 'config.json'),
+      JSON.stringify({
+        localEdits: {
+          'C:\\m\\a.mp3': { title: 'Нова назва', artist: 'Гурт', album: null },
+          'C:\\m\\b.mp3': { title: 5 },
+          'C:\\m\\c.mp3': 'oops'
+        },
+        localRemoved: ['C:\\m\\d.mp3', 7]
+      })
+    )
+
+    const config = await readConfig(dir)
+
+    expect(config.localEdits).toEqual({ 'C:\\m\\a.mp3': { title: 'Нова назва', artist: 'Гурт', album: null } })
+    expect(config.localRemoved).toEqual(['C:\\m\\d.mp3'])
   })
 })
