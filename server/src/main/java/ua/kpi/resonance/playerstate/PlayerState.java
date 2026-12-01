@@ -47,6 +47,10 @@ public class PlayerState {
     private List<QueueItemDto> queue = new ArrayList<>();
 
     @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "up_next", nullable = false, columnDefinition = "jsonb")
+    private List<QueueItemDto> upNext = new ArrayList<>();
+
+    @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
     private EqStateDto eq;
 
@@ -64,13 +68,14 @@ public class PlayerState {
     }
 
     public void replace(QueueItemDto currentItem, float positionSec, float volume, boolean shuffle,
-            RepeatMode repeatMode, List<QueueItemDto> queue, EqStateDto eq) {
+            RepeatMode repeatMode, List<QueueItemDto> queue, List<QueueItemDto> upNext, EqStateDto eq) {
         this.currentItem = currentItem;
         this.positionSec = positionSec;
         this.volume = volume;
         this.shuffle = shuffle;
         this.repeatMode = repeatMode;
         this.queue = new ArrayList<>(queue);
+        this.upNext = new ArrayList<>(upNext);
         this.eq = eq;
         this.updatedAt = Instant.now();
     }
@@ -101,6 +106,10 @@ public class PlayerState {
 
     public List<QueueItemDto> getQueue() {
         return List.copyOf(queue);
+    }
+
+    public List<QueueItemDto> getUpNext() {
+        return List.copyOf(upNext);
     }
 
     public EqStateDto getEq() {
