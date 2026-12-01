@@ -3,6 +3,7 @@
  * through IPC handlers, preload exposes it, renderer calls it.
  */
 import type { EqPresetDto, PlayerStateDto } from './dto'
+import type { ScanResult } from './types'
 
 export interface AppConfig {
   serverUrl: string
@@ -30,10 +31,24 @@ export interface StateBridge {
   save(snapshot: PlayerSnapshot): Promise<void>
 }
 
+export interface LocalFilesBridge {
+  /** File dialog (several files); the chosen files become playable. */
+  pickFiles(): Promise<ScanResult>
+  /** Folder dialog; the folder is remembered in config.localFolders and rescanned on the next start. */
+  pickFolder(): Promise<ScanResult>
+  /** Files or folders dropped onto the window. */
+  scan(paths: string[]): Promise<ScanResult>
+  /** Rescans config.localFolders. */
+  rescanSaved(): Promise<ScanResult>
+  /** Disk path of a dropped File (Electron hides it from the page). */
+  pathForFile(file: File): string
+}
+
 export interface ResonanceBridge {
   session: SessionBridge
   config: ConfigBridge
   state: StateBridge
+  local: LocalFilesBridge
   /** `cb` runs before the window closes; the main process waits for it at most 2 seconds. */
   onBeforeQuit(cb: () => Promise<void>): void
 }
@@ -47,6 +62,10 @@ export const IPC = {
   configUpdate: 'config:update',
   stateLoad: 'state:load',
   stateSave: 'state:save',
+  localPickFiles: 'local:pick-files',
+  localPickFolder: 'local:pick-folder',
+  localScan: 'local:scan',
+  localRescan: 'local:rescan',
   beforeQuit: 'app:before-quit',
   beforeQuitDone: 'app:before-quit-done'
 } as const
