@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
+import { holdCloseForRenderer, registerIpc } from './ipc'
 
 function createWindow(): void {
   const window = new BrowserWindow({
@@ -18,6 +19,8 @@ function createWindow(): void {
     }
   })
 
+  holdCloseForRenderer(window)
+
   const devUrl = process.env['ELECTRON_RENDERER_URL']
   if (!app.isPackaged && devUrl) {
     void window.loadURL(devUrl)
@@ -27,6 +30,7 @@ function createWindow(): void {
 }
 
 void app.whenReady().then(() => {
+  registerIpc(app.getPath('userData'))
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
