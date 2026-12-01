@@ -100,7 +100,7 @@ export function PlaylistPage({ id }: { id: string }) {
   async function removePlaylist() {
     if (!playlist || !window.confirm(uk.playlists.confirmRemove(playlist.title))) return
     if (await services.playlists.remove(playlist.id, playlist.title)) {
-      services.store.getState().navigate({ name: 'home' })
+      services.store.getState().forget({ name: 'playlist', id: playlist.id })
     }
   }
 

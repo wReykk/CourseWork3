@@ -16,9 +16,10 @@ export const DEFAULT_BINDINGS: Readonly<Record<string, PlayerCommandId>> = {
   'Ctrl+R': 'cycleRepeat'
 }
 
-/** The command for a key press, or null — always null while the user types in a field. */
+/** The command for a key press, or null — always null while the user types in a field or holds Alt. */
 export function bindingFor(e: KeyboardEvent, bindings = DEFAULT_BINDINGS): PlayerCommandId | null {
-  if (isTyping(e.target)) {
+  // Alt+← / Alt+→ belong to page history (the header arrows), not to the player.
+  if (isTyping(e.target) || e.altKey) {
     return null
   }
   const key = e.code.startsWith('Key') ? e.code.slice(3) : e.code

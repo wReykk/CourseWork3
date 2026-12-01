@@ -39,7 +39,9 @@ export const uk = {
     playlists: 'Плейлисти',
     logout: 'Вийти',
     signIn: 'Увійти',
-    offlineBadge: 'Офлайн'
+    offlineBadge: 'Офлайн',
+    back: 'Назад',
+    forward: 'Вперед'
   },
 
   theme: {
