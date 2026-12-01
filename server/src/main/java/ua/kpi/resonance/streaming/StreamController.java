@@ -1,5 +1,6 @@
 package ua.kpi.resonance.streaming;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -39,11 +40,20 @@ public class StreamController {
         if (!Files.isRegularFile(path)) {
             throw ApiException.notFound("Аудіофайл");
         }
-        checkSatisfiable(headers.getFirst(HttpHeaders.RANGE), file.getSizeBytes());
+        checkSatisfiable(headers.getFirst(HttpHeaders.RANGE), sizeOf(path));
         return ResponseEntity.ok()
                 .header(HttpHeaders.ACCEPT_RANGES, "bytes")
                 .contentType(MediaType.parseMediaType(file.getFormat().mimeType()))
                 .body(new FileSystemResource(path));
+    }
+
+    /** The file on disk is what gets served, so its real length decides, not the size recorded at import. */
+    private static long sizeOf(Path path) {
+        try {
+            return Files.size(path);
+        } catch (IOException e) {
+            throw ApiException.notFound("Аудіофайл");
+        }
     }
 
     /** Spring answers an out-of-bounds range with an empty 416; checking first keeps our JSON error format. */

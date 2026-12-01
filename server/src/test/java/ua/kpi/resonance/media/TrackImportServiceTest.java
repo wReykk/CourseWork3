@@ -148,4 +148,27 @@ class TrackImportServiceTest {
             Files.deleteIfExists(dir);
         }
     }
+
+    @Test
+    void reimportingFolderSkipsDuplicates() throws IOException {
+        Path dir = Files.createTempDirectory("resonance-folder");
+        try {
+            try (InputStream in = new ClassPathResource("audio/sine.mp3").getInputStream()) {
+                Files.copy(in, dir.resolve("sine.mp3"));
+            }
+            assertThat(importer.importFolder(dir).imported()).hasSize(1);
+            long tracksBefore = tracks.count();
+
+            ImportResult again = importer.importFolder(dir);
+
+            assertThat(again.imported()).isEmpty();
+            assertThat(again.skipped()).containsExactly("sine.mp3");
+            assertThat(tracks.count()).isEqualTo(tracksBefore);
+        } finally {
+            try (Stream<Path> s = Files.list(dir)) {
+                s.forEach(p -> p.toFile().delete());
+            }
+            Files.deleteIfExists(dir);
+        }
+    }
 }

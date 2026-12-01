@@ -36,7 +36,8 @@ public class PlayerStateService {
             EqBands.check(req.eq().preampDb(), req.eq().bandGains());
         }
 
-        PlayerState state = states.findById(userId).orElseGet(() -> new PlayerState(userId));
+        states.insertIfAbsent(userId);
+        PlayerState state = states.findById(userId).orElseThrow();
         state.replace(req.currentItem(), req.positionSec(), req.volume(), req.shuffle(), req.repeatMode(),
                 queue, req.eq());
         return toDto(states.saveAndFlush(state));

@@ -92,12 +92,12 @@ public class PlaylistController {
     @GetMapping("/api/playlists/{id}/export.m3u")
     public ResponseEntity<String> exportM3u(@PathVariable UUID id, @AuthenticationPrincipal CurrentUser me) {
         String baseUrl = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
-        String body = exporter.export(me.id(), id, baseUrl);
+        M3uExportService.M3uFile file = exporter.export(me.id(), id, baseUrl);
         ContentDisposition disposition = ContentDisposition.attachment()
-                .filename(exporter.fileName(me.id(), id), StandardCharsets.UTF_8).build();
+                .filename(file.fileName(), StandardCharsets.UTF_8).build();
         return ResponseEntity.ok()
                 .contentType(M3U)
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
-                .body(body);
+                .body(file.body());
     }
 }

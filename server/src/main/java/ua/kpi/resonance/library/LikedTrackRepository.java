@@ -23,7 +23,7 @@ public interface LikedTrackRepository extends JpaRepository<LikedTrack, LikedTra
     @Query("DELETE FROM LikedTrack l WHERE l.userId = :userId AND l.trackId = :trackId")
     void unlike(@Param("userId") UUID userId, @Param("trackId") UUID trackId);
 
-    @Query(value = "SELECT t FROM Track t JOIN LikedTrack l ON l.trackId = t.id WHERE l.userId = :userId "
+    @Query(value = "SELECT t FROM Track t LEFT JOIN FETCH t.album JOIN LikedTrack l ON l.trackId = t.id WHERE l.userId = :userId "
             + "ORDER BY l.likedAt DESC, t.id",
             countQuery = "SELECT COUNT(l) FROM LikedTrack l WHERE l.userId = :userId")
     Page<Track> findLikedTracks(@Param("userId") UUID userId, Pageable pageable);

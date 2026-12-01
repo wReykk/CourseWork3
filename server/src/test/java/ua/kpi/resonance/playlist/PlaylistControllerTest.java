@@ -1,5 +1,9 @@
 package ua.kpi.resonance.playlist;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import ua.kpi.resonance.catalog.TrackRepository;
+import ua.kpi.resonance.catalog.Track;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -51,6 +55,12 @@ class PlaylistControllerTest {
 
     @Autowired
     MediaStorage storage;
+
+    @Autowired
+    TrackRepository trackRepository;
+
+    @Autowired
+    PlaylistItemRepository playlistItems;
 
     private String bearer;
     private final List<String> importedPaths = new ArrayList<>();
@@ -225,5 +235,64 @@ class PlaylistControllerTest {
                 .andExpect(jsonPath("$.totalDurationSec").value(4));
         send(get("/api/playlists"), bearer, null).andExpect(jsonPath("$[0].trackCount").value(2))
                 .andExpect(jsonPath("$[0].coverUrl").doesNotExist());
+    }
+
+    @Test
+    void missingVersionOrPositionIsRejected() throws Exception {
+        TrackDto mp3 = importTrack("sine.mp3");
+        String id = createPlaylist(bearer, "{\"title\":\"Поля\"}");
+
+        send(patch("/api/playlists/" + id + "/items"), bearer,
+                "{\"operations\":[{\"type\":\"ADD\",\"trackId\":\"" + mp3.id() + "\"}]}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        send(patch("/api/playlists/" + id), bearer, "{\"title\":\"Інша\"}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        String body = addTracks(id, 0, bearer, mp3.id(), mp3.id()).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String itemId = JsonPath.read(body, "$.items[0].id");
+        send(patch("/api/playlists/" + id + "/items"), bearer,
+                "{\"version\":1,\"operations\":[{\"type\":\"MOVE\",\"itemId\":\"" + itemId + "\"}]}")
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        send(get("/api/playlists/" + id), bearer, null).andExpect(jsonPath("$.items[0].id").value(itemId));
+    }
+
+    @Test
+    void tooManyOperationsInOneRequest() throws Exception {
+        TrackDto mp3 = importTrack("sine.mp3");
+        String id = createPlaylist(bearer, "{\"title\":\"Багато\"}");
+        UUID[] ids = new UUID[1001];
+        Arrays.fill(ids, mp3.id());
+
+        addTracks(id, 0, bearer, ids).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void deletePlaylistWithItems() throws Exception {
+        TrackDto mp3 = importTrack("sine.mp3");
+        String id = createPlaylist(bearer, "{\"title\":\"Повний\"}");
+        addTracks(id, 0, bearer, mp3.id(), mp3.id()).andExpect(status().isOk());
+
+        send(delete("/api/playlists/" + id), bearer, null).andExpect(status().isNoContent());
+
+        send(get("/api/playlists/" + id), bearer, null).andExpect(status().isNotFound());
+        assertThat(playlistItems.findOrdered(UUID.fromString(id))).isEmpty();
+    }
+
+    @Test
+    void m3uExportKeepsTagsOnOneLine() throws Exception {
+        TrackDto mp3 = importTrack("sine.mp3");
+        Track track = trackRepository.findById(mp3.id()).orElseThrow();
+        track.setTitle("Перший\n#EXTINF:666,Підробка\r\nhttp://evil/x.mp3");
+        trackRepository.saveAndFlush(track);
+        String id = createPlaylist(bearer, "{\"title\":\"Рядки\"}");
+        addTracks(id, 0, bearer, mp3.id()).andExpect(status().isOk());
+
+        String body = send(get("/api/playlists/" + id + "/export.m3u"), bearer, null)
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(body.split("\n")).hasSize(3);
+        assertThat(body).doesNotContain("\n#EXTINF:666").doesNotContain("\nhttp://evil");
     }
 }

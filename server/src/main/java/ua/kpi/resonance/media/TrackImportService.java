@@ -66,11 +66,23 @@ public class TrackImportService {
     }
 
     public TrackDto importFile(InputStream in, String originalFileName) {
+        return importFile(in, originalFileName, false);
+    }
+
+    /**
+     * {@code skipDuplicates}: a file of the same format and size whose track has the same title is taken to be
+     * already in the catalog (re-running a folder import must not double it). Uploads by an admin are not checked.
+     */
+    private TrackDto importFile(InputStream in, String originalFileName, boolean skipDuplicates) {
         Path temp = writeTemp(in);
         try {
             AudioFileElement element = AudioFormatDetector.detect(temp);
             TechnicalInfo info = element.accept(new TechnicalInfoVisitor());
             TrackTags tags = element.accept(new MetadataExtractionVisitor(originalFileName));
+            if (skipDuplicates && audioFiles.existsByFormatAndSizeBytesAndTrack_TitleIgnoreCase(
+                    element.format(), sizeOf(temp), tags.title())) {
+                throw ApiException.conflict("DUPLICATE_TRACK", "Такий трек уже є в каталозі");
+            }
             return tx.execute(status -> persist(element, temp, info, tags));
         } catch (UnsupportedAudioFormatException e) {
             throw ApiException.unsupportedFormat();
@@ -91,7 +103,7 @@ public class TrackImportService {
         for (Path file : files) {
             String name = file.getFileName().toString();
             try (InputStream in = Files.newInputStream(file)) {
-                imported.add(importFile(in, name));
+                imported.add(importFile(in, name, true));
             } catch (ApiException | IOException e) {
                 log.warn("Skipped {}: {}", file, e.getMessage());
                 skipped.add(name);

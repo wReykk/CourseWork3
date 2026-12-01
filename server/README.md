@@ -49,8 +49,10 @@ the format is detected from the file contents, other files are skipped and logge
 ./mvnw spring-boot:run -Dspring-boot.run.arguments="--resonance.import-dir=C:/Music/demo"
 ```
 
-Run the import once: files are not de-duplicated, so starting again with the same `--resonance.import-dir`
-adds every track a second time.
+Running the import again with the same folder is safe: a file whose format and size match an existing file of a
+track with the same title is skipped as a duplicate (it is listed among the skipped files in the log). Files
+uploaded by an admin through the API are not checked; an admin removes a duplicate with
+`DELETE /api/admin/tracks/{id}`.
 
 Supported formats: MP3, FLAC, WAV, Ogg Vorbis, Opus, AAC/M4A. Tags (title, artists, album, year, track number,
 genre, cover) are read from the files; untagged files get their title from the file name.

@@ -1,5 +1,8 @@
 package ua.kpi.resonance.streaming;
 
+import java.util.Arrays;
+import jakarta.persistence.EntityManager;
+import org.springframework.jdbc.core.JdbcTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,6 +54,14 @@ class StreamControllerTest {
     @Autowired
     MediaStorage storage;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    EntityManager entityManager;
+
+    private String audioPath;
+
     private String token;
     private String bearer;
     private UUID fileId;
@@ -72,10 +83,12 @@ class StreamControllerTest {
         fileId = dto.files().get(0).id();
         albumId = dto.album().id();
         size = dto.files().get(0).sizeBytes();
+        audioPath = audioFiles.findById(fileId).orElseThrow().getStoragePath();
     }
 
     @AfterEach
     void removeCover() {
+        storage.delete(audioPath);
         if (coverPath != null) {
             storage.delete(coverPath);
         }
@@ -184,5 +197,27 @@ class StreamControllerTest {
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"));
         mvc.perform(get("/api/covers/" + UUID.randomUUID()).header("Authorization", bearer))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void rangeCheckUsesRealFileLength() throws Exception {
+        entityManager.flush();
+        jdbc.update("UPDATE audio_files SET size_bytes = size_bytes + 1000 WHERE id = ?", fileId);
+        entityManager.clear();
+
+        mvc.perform(get("/api/stream/" + fileId).header("Authorization", bearer)
+                        .header("Range", "bytes=" + (size + 10) + "-"))
+                .andExpect(status().isRequestedRangeNotSatisfiable())
+                .andExpect(jsonPath("$.code").value("RANGE_NOT_SATISFIABLE"));
+    }
+
+    @Test
+    void rangeBytesMatchFile() throws Exception {
+        byte[] original = new ClassPathResource("audio/sine.mp3").getContentAsByteArray();
+
+        assertThat(stream("bytes=10-" + (size + 1000), 206).getResponse().getContentAsByteArray())
+                .isEqualTo(Arrays.copyOfRange(original, 10, original.length));
+        assertThat(stream("bytes=0-", 206).getResponse().getContentAsByteArray()).isEqualTo(original);
+        assertThat(stream("bytes=0-0", 206).getResponse().getContentAsByteArray()).containsExactly(original[0]);
     }
 }

@@ -35,19 +35,18 @@ public class M3uExportService {
         this.storage = storage;
     }
 
+    public record M3uFile(String fileName, String body) {
+    }
+
     /** Builds the M3U text; each track is exported through its first audio file, and unreadable files are skipped. */
-    public String export(UUID ownerId, UUID playlistId, String baseUrl) {
+    public M3uFile export(UUID ownerId, UUID playlistId, String baseUrl) {
         Playlist playlist = playlists.requireOwned(ownerId, playlistId);
         List<String> lines = new ArrayList<>();
         lines.add("#EXTM3U");
         for (PlaylistItem item : items.findOrdered(playlist.getId())) {
             entry(item.getTrack(), baseUrl).ifPresent(lines::add);
         }
-        return String.join("\n", lines) + "\n";
-    }
-
-    public String fileName(UUID ownerId, UUID playlistId) {
-        return playlists.requireOwned(ownerId, playlistId).getTitle() + ".m3u";
+        return new M3uFile(playlist.getTitle() + ".m3u", String.join("\n", lines) + "\n");
     }
 
     private Optional<String> entry(Track track, String baseUrl) {
