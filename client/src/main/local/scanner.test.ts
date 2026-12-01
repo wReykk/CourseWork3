@@ -1,7 +1,7 @@
 import { mkdir, copyFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { scanPaths } from './scanner'
+import { durationOf, scanPaths } from './scanner'
 import { fixture, tempCopies } from './fixtures'
 
 describe('scanPaths', () => {
@@ -65,4 +65,20 @@ describe('scanPaths', () => {
 
     expect(skipped).toEqual([{ path: join(fixture(''), 'нема.mp3'), reason: 'UNREADABLE' }])
   })
+
+describe('durationOf', () => {
+  it('takes the duration the parser found', () => {
+    expect(durationOf('MP3', { duration: 183.4, bitrate: 320000 }, 7_000_000)).toBe(183.4)
+  })
+
+  it('an MP3 whose frames the parser gave up on: audio bytes / bitrate', () => {
+    // 320 kbit/s = 40 000 bytes per second
+    expect(durationOf('MP3', { duration: 0, bitrate: 320000 }, 9_501_604)).toBeCloseTo(237.54, 2)
+  })
+
+  it('no estimate without a bitrate, or for formats whose bitrate says nothing about length', () => {
+    expect(durationOf('MP3', { duration: 0, bitrate: undefined }, 1000)).toBeUndefined()
+    expect(durationOf('FLAC', { duration: undefined, bitrate: 900000 }, 1000)).toBeUndefined()
+  })
+})
 })

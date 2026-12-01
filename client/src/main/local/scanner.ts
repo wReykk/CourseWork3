@@ -1,8 +1,8 @@
 import { createReadStream } from 'node:fs'
-import { readdir, stat } from 'node:fs/promises'
+import { open, readdir, stat } from 'node:fs/promises'
 import { basename, extname, join } from 'node:path'
 import { parseStream } from 'music-metadata'
-import type { LocalTrack, ScanResult } from '@shared/types'
+import type { AudioFormat, LocalTrack, ScanResult } from '@shared/types'
 import { MIME, detectFileFormat } from './formatDetector'
 
 export const UNKNOWN_ARTIST = 'Невідомий виконавець'
@@ -68,7 +68,9 @@ async function readTrack(path: string, result: ScanResult): Promise<LocalTrack |
     } finally {
       stream.destroy()
     }
-    const duration = meta.format.duration
+    const id3v1 = meta.format.tagTypes?.includes('ID3v1') ? ID3V1_BYTES : 0
+    const audioBytes = format === 'MP3' ? size - (await id3v2Bytes(path)) - id3v1 : size
+    const duration = durationOf(format, meta.format, audioBytes)
     if (!duration || !Number.isFinite(duration)) {
       throw new Error('no duration')
     }
@@ -90,5 +92,38 @@ async function readTrack(path: string, result: ScanResult): Promise<LocalTrack |
   } catch {
     result.skipped.push({ path, reason: 'UNREADABLE' })
     return null
+  }
+}
+
+const ID3V1_BYTES = 128
+
+/**
+ * The track length. When the parser gives none for an MP3 (it gives up on a few damaged frames, and the file has
+ * no Xing/Info header with a frame count), it is estimated from the audio size and the bitrate, as players do.
+ * FLAC, WAV and the others carry their length in the header, so a missing one means a broken file.
+ */
+export function durationOf(
+  format: AudioFormat,
+  parsed: { duration?: number; bitrate?: number },
+  audioBytes: number
+): number | undefined {
+  if (parsed.duration && Number.isFinite(parsed.duration)) return parsed.duration
+  if (format === 'MP3' && parsed.bitrate && parsed.bitrate > 0 && audioBytes > 0) {
+    return (audioBytes * 8) / parsed.bitrate
+  }
+  return undefined
+}
+
+/** Size of the ID3v2 tag at the start of the file (header included), 0 when there is none. */
+async function id3v2Bytes(path: string): Promise<number> {
+  const file = await open(path, 'r')
+  try {
+    const head = Buffer.alloc(10)
+    await file.read(head, 0, 10, 0)
+    if (head.toString('latin1', 0, 3) !== 'ID3') return 0
+    // The size is "synchsafe": 4 bytes of 7 bits each.
+    return 10 + ((head[6]! << 21) | (head[7]! << 14) | (head[8]! << 7) | head[9]!)
+  } finally {
+    await file.close()
   }
 }
