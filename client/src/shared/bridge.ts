@@ -3,7 +3,7 @@
  * through IPC handlers, preload exposes it, renderer calls it.
  */
 import type { EqPresetDto, PlayerStateDto } from './dto'
-import type { ScanResult } from './types'
+import type { PlayerCommandId, ScanResult } from './types'
 
 export interface AppConfig {
   serverUrl: string
@@ -49,6 +49,8 @@ export interface ResonanceBridge {
   config: ConfigBridge
   state: StateBridge
   local: LocalFilesBridge
+  /** Keyboard media keys, delivered even when the window is in the background. Returns an unsubscribe. */
+  onMediaKey(cb: (command: PlayerCommandId) => void): () => void
   /** `cb` runs before the window closes; the main process waits for it at most 2 seconds. */
   onBeforeQuit(cb: () => Promise<void>): void
 }
@@ -66,6 +68,7 @@ export const IPC = {
   localPickFolder: 'local:pick-folder',
   localScan: 'local:scan',
   localRescan: 'local:rescan',
+  mediaKey: 'app:media-key',
   beforeQuit: 'app:before-quit',
   beforeQuitDone: 'app:before-quit-done'
 } as const
