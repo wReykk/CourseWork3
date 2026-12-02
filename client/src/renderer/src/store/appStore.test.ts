@@ -78,4 +78,79 @@ describe('appStore', () => {
 
     expect(store.getState()).toMatchObject({ mode: 'offline', route: { name: 'local' } })
   })
+  describe('history (← / →)', () => {
+    it('back returns to the previous page, forward goes there again', () => {
+      const { store } = setup()
+      store.getState().navigate({ name: 'search' })
+      store.getState().navigate({ name: 'album', id: 'al1' })
+
+      store.getState().goBack()
+      expect(store.getState().route).toEqual({ name: 'search' })
+      store.getState().goBack()
+      expect(store.getState().route).toEqual({ name: 'home' })
+      expect(store.getState().canGoBack).toBe(false)
+
+      store.getState().goForward()
+      store.getState().goForward()
+      expect(store.getState().route).toEqual({ name: 'album', id: 'al1' })
+      expect(store.getState().canGoForward).toBe(false)
+    })
+
+    it('a new navigation after going back drops the forward pages', () => {
+      const { store } = setup()
+      store.getState().navigate({ name: 'search' })
+      store.getState().goBack()
+
+      store.getState().navigate({ name: 'likes' })
+
+      expect(store.getState().canGoForward).toBe(false)
+      store.getState().goBack()
+      expect(store.getState().route).toEqual({ name: 'home' })
+    })
+
+    it('going to the page already shown adds nothing to the history', () => {
+      const { store } = setup()
+      store.getState().navigate({ name: 'home' })
+
+      expect(store.getState().canGoBack).toBe(false)
+    })
+
+    it('back and forward at the ends of the history do nothing', () => {
+      const { store } = setup()
+      store.getState().goBack()
+      store.getState().goForward()
+
+      expect(store.getState().route).toEqual({ name: 'home' })
+    })
+
+    it('forgetting the shown page (a deleted playlist) returns to the previous one and drops it from the history', () => {
+      const { store } = setup()
+      store.getState().navigate({ name: 'search' })
+      store.getState().navigate({ name: 'playlist', id: 'p1' })
+      store.getState().navigate({ name: 'search' })
+      store.getState().navigate({ name: 'playlist', id: 'p1' })
+
+      store.getState().forget({ name: 'playlist', id: 'p1' })
+
+      expect(store.getState().route).toEqual({ name: 'search' })
+      store.getState().goBack()
+      expect(store.getState().route).toEqual({ name: 'home' })
+      store.getState().goForward()
+      store.getState().goForward()
+      expect(store.getState().route).toEqual({ name: 'search' })
+      expect(store.getState().canGoForward).toBe(false)
+    })
+
+    it('sign-in, offline mode and logout start a fresh history', async () => {
+      const { store } = setup()
+      store.getState().navigate({ name: 'search' })
+      store.getState().goOffline()
+      expect(store.getState().canGoBack).toBe(false)
+
+      store.getState().signedIn(USER)
+      store.getState().navigate({ name: 'search' })
+      await store.getState().logout()
+      expect(store.getState().canGoBack).toBe(false)
+    })
+  })
 })

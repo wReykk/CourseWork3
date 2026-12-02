@@ -387,6 +387,34 @@ h3 {
   min-width: 0;
 }
 
+.history-nav {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.history-nav__button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.history-nav__button:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.history-nav__button:disabled {
+  color: var(--wave-idle);
+  cursor: default;
+}
+
 .player-slot {
   grid-area: player;
 }
