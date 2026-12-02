@@ -29,7 +29,7 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Resonance
   language: '1058'
-# Described for НФВ-09/14; built only on their own OS.
+# macOS and Linux targets are kept for later; the coursework client ships for Windows only (НФВ-09, НФВ-14).
 mac:
   target: dmg
   category: public.app-category.music
