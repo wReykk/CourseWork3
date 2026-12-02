@@ -1,0 +1,155 @@
+import { useCallback, useState, type ReactNode } from 'react'
+import { ApiError } from '@renderer/api/errors'
+import { itemArtist, type PlayableItem } from '@renderer/audio/types'
+import { useServices } from '@renderer/store/services'
+import { formatDuration } from '../common/format'
+import { uk } from '../strings'
+import { TrackContextMenu, type PlaylistTarget } from './TrackContextMenu'
+import { TrackInfo } from './TrackInfo'
+
+export interface TrackListProps {
+  items: PlayableItem[]
+  /** Double click / Enter on row `index`: play the whole list from it. */
+  onPlay(index: number): void
+  playlistTargets?: PlaylistTarget[]
+  onAddToPlaylist?(playlistId: string, trackIds: string[]): void
+  /** Extra cell at the row end (e.g. "played at" in history, a remove button in a playlist). */
+  trailing?: (item: PlayableItem, index: number) => ReactNode
+  /** Row attributes for drag and drop and selection in a playlist (Task 12). */
+  rowProps?: (index: number) => React.HTMLAttributes<HTMLDivElement> & { 'data-selected'?: boolean }
+  /** The key of the playing entry's item, to mark the row. */
+  playingTrackId?: string | null
+}
+
+/** A table of tracks: №, title with artists, album, format, duration, like. */
+export function TrackList({
+  items,
+  onPlay,
+  playlistTargets,
+  onAddToPlaylist,
+  trailing,
+  rowProps,
+  playingTrackId
+}: TrackListProps) {
+  const services = useServices()
+  const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null)
+  const [info, setInfo] = useState<PlayableItem | null>(null)
+  const [likes, setLikes] = useState<Record<string, boolean>>({})
+  const closeMenu = useCallback(() => setMenu(null), [])
+
+  if (items.length === 0) {
+    return <p className="empty">{uk.tracks.empty}</p>
+  }
+
+  const isLiked = (item: PlayableItem) =>
+    item.kind === 'CATALOG' ? (likes[item.track.id] ?? item.track.liked) : false
+
+  async function toggleLike(item: PlayableItem) {
+    if (item.kind !== 'CATALOG') return
+    const id = item.track.id
+    const next = !isLiked(item)
+    setLikes((l) => ({ ...l, [id]: next }))
+    try {
+      await (next ? services.api.me.like(id) : services.api.me.unlike(id))
+    } catch (e) {
+      setLikes((l) => ({ ...l, [id]: !next }))
+      services.store.getState().notify(e instanceof ApiError ? e.message : String(e), 'error')
+    }
+  }
+
+  const menuItem = menu ? items[menu.index] : undefined
+
+  return (
+    <>
+      <div className="tracks" role="grid" aria-rowcount={items.length}>
+        <div className="tracks__head" role="row">
+          <span role="columnheader">{uk.tracks.number}</span>
+          <span role="columnheader">{uk.tracks.title}</span>
+          <span role="columnheader">{uk.tracks.album}</span>
+          <span role="columnheader">{uk.tracks.format}</span>
+          <span role="columnheader" className="tracks__num">
+            {uk.tracks.duration}
+          </span>
+          <span role="columnheader" />
+        </div>
+        {items.map((item, index) => {
+          const extra = rowProps?.(index) ?? {}
+          const playing = item.kind === 'CATALOG' ? item.track.id === playingTrackId : item.track.path === playingTrackId
+          const format = item.kind === 'CATALOG' ? item.track.files[0]?.format : item.track.format
+          const album = item.kind === 'CATALOG' ? item.track.album : null
+          return (
+            <div
+              key={`${index}-${item.kind === 'CATALOG' ? item.track.id : item.track.path}`}
+              role="row"
+              tabIndex={0}
+              {...extra}
+              className={['tracks__row', playing ? 'tracks__row--playing' : '', extra.className ?? '']
+                .filter(Boolean)
+                .join(' ')}
+              onDoubleClick={() => onPlay(index)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') onPlay(index)
+                extra.onKeyDown?.(e)
+              }}
+              onContextMenu={(e) => {
+                e.preventDefault()
+                setMenu({ index, x: e.clientX, y: e.clientY })
+              }}
+            >
+              <span className="tracks__index">{index + 1}</span>
+              <span className="tracks__title">
+                <span className="tracks__name">{item.track.title}</span>
+                <span className="tracks__artist">{itemArtist(item)}</span>
+              </span>
+              <span className="tracks__album">
+                {album ? (
+                  <button className="link-button" onClick={() => services.store.getState().navigate({ name: 'album', id: album.id })}>
+                    {album.title}
+                  </button>
+                ) : item.kind === 'LOCAL' ? (
+                  item.track.album
+                ) : null}
+              </span>
+              <span className="tracks__format">{format}</span>
+              <span className="tracks__num">{formatDuration(item.track.durationSec)}</span>
+              <span className="tracks__end">
+                {item.kind === 'CATALOG' && (
+                  <button
+                    className={isLiked(item) ? 'like like--on' : 'like'}
+                    aria-label={isLiked(item) ? uk.tracks.unlike : uk.tracks.like}
+                    aria-pressed={isLiked(item)}
+                    onClick={() => void toggleLike(item)}
+                  >
+                    {isLiked(item) ? '♥' : '♡'}
+                  </button>
+                )}
+                {trailing?.(item, index)}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+      {menu && menuItem && (
+        <TrackContextMenu
+          item={menuItem}
+          x={menu.x}
+          y={menu.y}
+          onClose={closeMenu}
+          actions={{
+            play: () => onPlay(menu.index),
+            playNext: () => services.queue.playNext([menuItem]),
+            addToQueue: () => services.queue.addToQueue([menuItem]),
+            liked: isLiked(menuItem),
+            toggleLike: () => void toggleLike(menuItem),
+            showInfo: () => setInfo(menuItem),
+            playlistTargets,
+            addToPlaylist: onAddToPlaylist
+              ? (playlistId) => menuItem.kind === 'CATALOG' && onAddToPlaylist(playlistId, [menuItem.track.id])
+              : undefined
+          }}
+        />
+      )}
+      {info && <TrackInfo item={info} onClose={() => setInfo(null)} />}
+    </>
+  )
+}

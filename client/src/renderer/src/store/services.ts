@@ -10,6 +10,7 @@ import { resolveSource } from '@renderer/audio/sources'
 import type { PlayableItem } from '@renderer/audio/types'
 import { EqualizerModel } from '@renderer/equalizer/EqualizerModel'
 import { PresetStore } from '@renderer/equalizer/presets'
+import { LocalLibrary } from '@renderer/library/localLibrary'
 import { PlaybackQueue } from '@renderer/playback/PlaybackQueue'
 import { PlayerController } from '@renderer/playback/PlayerController'
 import { fromSnapshot } from '@renderer/playback/PlayerMemento'
@@ -31,6 +32,7 @@ export interface Services {
   sync: PlayerStateSync
   eq: EqualizerModel
   presets: PresetStore
+  local: LocalLibrary
   serverUrl(): string
   setServerUrl(url: string): Promise<void>
   /** Startup: settings, session, restored player state, autosave. Safe to call twice. */
@@ -72,6 +74,7 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
     loggedIn: () => session.user !== null
   })
   const presets = new PresetStore(api.eq, bridge.config)
+  const local = new LocalLibrary(bridge.local, (message, kind) => store?.getState().notify(message, kind))
 
   const resolveQueueItem = async (dto: QueueItemDto): Promise<PlayableItem | null> => {
     if (dto.kind === 'LOCAL') {
@@ -111,6 +114,7 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
     sync,
     eq,
     presets,
+    local,
     serverUrl: baseUrl,
     async setServerUrl(url) {
       serverUrl = url.trim().replace(/\/+$/, '')
@@ -134,6 +138,7 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
           appStore.getState().setServerDown(e instanceof ApiError && e.code === 'NETWORK')
           appStore.getState().setMode('auth')
         }
+        await local.rescan().catch(() => undefined)
         await restorePlayer().catch(() => undefined)
         sync.start()
         bridge.onBeforeQuit(() => sync.flush())

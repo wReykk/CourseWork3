@@ -1,0 +1,113 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { PlaybackQueue } from '@renderer/playback/PlaybackQueue'
+import { catalogItem, localItem } from '@renderer/playback/testing'
+import { ServicesContext, type Services } from '@renderer/store/services'
+import { uk } from '../strings'
+import { TrackList } from './TrackList'
+
+function renderList(items = [catalogItem('a'), catalogItem('b'), localItem('Локальна')], extra: object = {}) {
+  const queue = new PlaybackQueue()
+  const services = {
+    queue,
+    api: { me: { like: vi.fn(async () => {}), unlike: vi.fn(async () => {}) } },
+    store: { getState: () => ({ notify: vi.fn(), navigate: vi.fn() }) }
+  } as unknown as Services
+  const onPlay = vi.fn()
+  render(
+    <ServicesContext.Provider value={services}>
+      <TrackList items={items} onPlay={onPlay} {...extra} />
+    </ServicesContext.Provider>
+  )
+  return { onPlay, queue, services }
+}
+
+describe('TrackList', () => {
+  it('double click plays from index', async () => {
+    const { onPlay } = renderList()
+
+    await userEvent.dblClick(screen.getByText('Трек b'))
+
+    expect(onPlay).toHaveBeenCalledWith(1)
+  })
+
+  it('Enter on a focused row plays it', async () => {
+    const { onPlay } = renderList()
+    const row = screen.getByText('Локальна').closest('[role="row"]') as HTMLElement
+
+    row.focus()
+    await userEvent.keyboard('{Enter}')
+
+    expect(onPlay).toHaveBeenCalledWith(2)
+  })
+
+  it('context menu play next calls queue.playNext', async () => {
+    const { queue } = renderList()
+    const playNext = vi.spyOn(queue, 'playNext')
+
+    fireEvent.contextMenu(screen.getByText('Трек a'))
+    await userEvent.click(screen.getByRole('menuitem', { name: uk.tracks.playNext }))
+
+    expect(playNext).toHaveBeenCalledWith([expect.objectContaining({ kind: 'CATALOG' })])
+    expect(screen.queryByRole('menu')).toBeNull()
+  })
+
+  it('context menu add to queue', async () => {
+    const { queue } = renderList()
+    const add = vi.spyOn(queue, 'addToQueue')
+
+    fireEvent.contextMenu(screen.getByText('Локальна'))
+    await userEvent.click(screen.getByRole('menuitem', { name: uk.tracks.addToQueue }))
+
+    expect(add).toHaveBeenCalledWith([expect.objectContaining({ kind: 'LOCAL' })])
+  })
+
+  it('local tracks have no playlist submenu', async () => {
+    const targets = [{ id: 'p1', title: 'Ранок' }]
+    renderList(undefined, { playlistTargets: targets, onAddToPlaylist: vi.fn() })
+
+    fireEvent.contextMenu(screen.getByText('Трек a'))
+    expect(screen.getByRole('menuitem', { name: uk.tracks.addToPlaylist })).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+
+    fireEvent.contextMenu(screen.getByText('Локальна'))
+    expect(screen.queryByRole('menuitem', { name: uk.tracks.addToPlaylist })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: uk.tracks.like })).toBeNull()
+  })
+
+  it('add to playlist from the submenu', async () => {
+    const onAddToPlaylist = vi.fn()
+    renderList(undefined, { playlistTargets: [{ id: 'p1', title: 'Ранок' }], onAddToPlaylist })
+
+    fireEvent.contextMenu(screen.getByText('Трек b'))
+    await userEvent.click(screen.getByRole('menuitem', { name: uk.tracks.addToPlaylist }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Ранок' }))
+
+    expect(onAddToPlaylist).toHaveBeenCalledWith('p1', ['b'])
+  })
+
+  it('file info shows format details', async () => {
+    renderList()
+
+    fireEvent.contextMenu(screen.getByText('Трек a'))
+    await userEvent.click(screen.getByRole('menuitem', { name: uk.tracks.fileInfo }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('MP3')
+  })
+
+  it('like toggles through the API', async () => {
+    const { services } = renderList()
+
+    await userEvent.click(screen.getAllByRole('button', { name: uk.tracks.like })[0]!)
+
+    expect(services.api.me.like).toHaveBeenCalledWith('a')
+    expect(screen.getAllByRole('button', { name: uk.tracks.unlike })).toHaveLength(1)
+  })
+
+  it('shows durations as m:ss', () => {
+    renderList([catalogItem('a', 125)])
+
+    expect(screen.getByText('2:05')).toBeInTheDocument()
+  })
+})
