@@ -1,8 +1,9 @@
-import type { RepeatMode } from '@renderer/api/types'
+import type { QueueItemDto, RepeatMode } from '@renderer/api/types'
 import type { AudioFacade } from '@renderer/audio/AudioFacade'
 import type { PlayableItem } from '@renderer/audio/types'
 import { uk } from '@renderer/ui/strings'
 import type { PlaybackQueue, QueueEntry } from './PlaybackQueue'
+import { PlayerMemento, toQueueItem } from './PlayerMemento'
 
 /** What the controller needs from the audio facade (a fake in tests). */
 export type PlayerAudio = Pick<
@@ -30,6 +31,21 @@ export interface PlayerViewState {
 /** "Попередній" within this many seconds goes to the previous track; later it restarts the current one. */
 const RESTART_THRESHOLD_SEC = 3
 const NEXT_REPEAT: Record<RepeatMode, RepeatMode> = { OFF: 'ALL', ALL: 'ONE', ONE: 'OFF' }
+/** Restoring a long queue asks the server about its tracks a few at a time, not all at once. */
+const RESOLVE_CONCURRENCY = 6
+
+async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array<R>(items.length)
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++
+      results[i] = await fn(items[i] as T)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
+}
 
 /**
  * The player's brain: ties the queue (what to play) to the audio facade (how to play it). Every button, hotkey
@@ -133,6 +149,61 @@ export class PlayerController {
 
   cycleRepeat(): void {
     this.deps.queue.setRepeat(NEXT_REPEAT[this.deps.queue.repeatMode])
+  }
+
+  /**
+   * Snapshot of what plays (list, current track, position, volume, modes) for saving on exit. A track
+   * queued with "Відтворити наступним" that is playing right now is kept as the first item.
+   */
+  createMemento(): PlayerMemento {
+    const { facade, queue } = this.deps
+    const list = queue.list
+    const current = queue.current
+    let items = list.map((e) => toQueueItem(e.item))
+    let currentIndex = current ? list.indexOf(current) : 0
+    if (current && currentIndex < 0) {
+      items = [toQueueItem(current.item), ...items]
+      currentIndex = 0
+    }
+    return PlayerMemento.capture({
+      items,
+      currentIndex,
+      positionSec: current ? facade.position : 0,
+      volume: facade.volume,
+      shuffle: queue.shuffleOn,
+      repeat: queue.repeatMode
+    })
+  }
+
+  /**
+   * Puts the player back as the memento describes, paused at the saved position. Items that no longer exist
+   * (`resolve` gives null: a deleted catalog track, a missing local file) are skipped.
+   */
+  async restore(m: PlayerMemento, resolve: (item: QueueItemDto) => Promise<PlayableItem | null>): Promise<void> {
+    const { facade, queue } = this.deps
+    const saved = PlayerMemento.read(m)
+    const resolved = await mapLimited(saved.items, RESOLVE_CONCURRENCY, (dto) => resolve(dto).catch(() => null))
+    const items: PlayableItem[] = []
+    let start = -1
+    resolved.forEach((item, i) => {
+      if (item) {
+        if (i === saved.currentIndex) start = items.length
+        items.push(item)
+      }
+    })
+    facade.setVolume(saved.volume)
+    queue.setShuffle(saved.shuffle)
+    queue.setRepeat(saved.repeat)
+    queue.setList(items, Math.max(start, 0))
+    const entry = queue.current
+    if (entry) {
+      try {
+        await facade.load(entry.item, start >= 0 ? saved.positionSec : 0)
+      } catch {
+        // shown when the user presses play
+      }
+    }
+    this.emit()
   }
 
   onChange(cb: () => void): () => void {
