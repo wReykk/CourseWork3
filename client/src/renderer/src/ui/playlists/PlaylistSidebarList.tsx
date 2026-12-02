@@ -2,9 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useAppState, useServices } from '@renderer/store/services'
 import { useModel } from '../common/hooks'
 import { uk } from '../strings'
+import { carriesTracks, droppedTracks } from '../tracks/dragTracks'
 import { NewPlaylistDialog } from './NewPlaylistDialog'
 
-/** The playlists block of the sidebar: the user's playlists, "Новий плейлист", "Імпорт M3U". */
+/**
+ * The playlists block of the sidebar: the user's playlists, "Новий плейлист", "Імпорт M3U". A track dragged
+ * from any list and dropped on a playlist is added to it.
+ */
 export function PlaylistSidebarList() {
   const { playlists } = useServices()
   const route = useAppState((s) => s.route)
@@ -14,6 +18,7 @@ export function PlaylistSidebarList() {
     () => playlists.summaries
   )
   const [creating, setCreating] = useState(false)
+  const [dropTarget, setDropTarget] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -35,9 +40,25 @@ export function PlaylistSidebarList() {
           return (
             <li key={p.id}>
               <button
-                className={active ? 'nav-item nav-item--active' : 'nav-item'}
+                className={['nav-item', active && 'nav-item--active', dropTarget === p.id && 'nav-item--drop']
+                  .filter(Boolean)
+                  .join(' ')}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => navigate({ name: 'playlist', id: p.id })}
+                onDragOver={(e) => {
+                  if (!carriesTracks(e.dataTransfer)) return
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'copy'
+                  setDropTarget(p.id)
+                }}
+                onDragLeave={() => setDropTarget(null)}
+                onDrop={(e) => {
+                  setDropTarget(null)
+                  const ids = droppedTracks(e.dataTransfer)
+                  if (ids.length === 0) return
+                  e.preventDefault()
+                  void playlists.addTracks(p.id, ids)
+                }}
               >
                 {p.title}
               </button>

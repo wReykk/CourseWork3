@@ -4,6 +4,7 @@ import { MoveTrackCommand, RemoveTracksCommand, RenamePlaylistCommand } from '@r
 import { useServices } from '@renderer/store/services'
 import { formatDuration } from '../common/format'
 import { uk } from '../strings'
+import { setDraggedTracks } from '../tracks/dragTracks'
 import { TrackList } from '../tracks/TrackList'
 import { catalogItems, usePlayback } from '../tracks/usePlayback'
 import { usePlaylistEditor } from './usePlaylistEditor'
@@ -163,7 +164,10 @@ export function PlaylistPage({ id }: { id: string }) {
             onClick: (e) => select(index, e),
             onDragStart: (e) => {
               e.dataTransfer.setData(ROW_TYPE, String(index))
-              e.dataTransfer.effectAllowed = 'move'
+              const item = items[index]
+              if (item?.kind === 'CATALOG') setDraggedTracks(e.dataTransfer, [item.track.id])
+              // "move" inside this list, "copy" onto another playlist in the sidebar
+              e.dataTransfer.effectAllowed = 'copyMove'
             },
             onDragOver: (e) => e.preventDefault(),
             onDrop: (e) => onDrop(index, e)

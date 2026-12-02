@@ -5,6 +5,7 @@ import { useServices } from '@renderer/store/services'
 import type { LocalTrack } from '@shared/types'
 import { formatDuration } from '../common/format'
 import { uk } from '../strings'
+import { setDraggedTracks } from './dragTracks'
 import { TrackContextMenu, type PlaylistTarget } from './TrackContextMenu'
 import { TrackInfo } from './TrackInfo'
 
@@ -88,6 +89,13 @@ export function TrackList({
               key={`${index}-${item.kind === 'CATALOG' ? item.track.id : item.track.path}`}
               role="row"
               tabIndex={0}
+              // A catalog track can be dragged onto a playlist in the sidebar (a playlist page uses its own drag).
+              draggable={item.kind === 'CATALOG' ? true : undefined}
+              onDragStart={(e) => {
+                if (item.kind !== 'CATALOG') return
+                setDraggedTracks(e.dataTransfer, [item.track.id])
+                e.dataTransfer.effectAllowed = 'copy'
+              }}
               {...extra}
               className={['tracks__row', playing ? 'tracks__row--playing' : '', extra.className ?? '']
                 .filter(Boolean)
