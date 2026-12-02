@@ -4,8 +4,7 @@ import { ServicesContext, type Services } from '@renderer/store/services'
 import { LoginPage } from './auth/LoginPage'
 import { RegisterPage } from './auth/RegisterPage'
 import { Toasts } from './common/Toasts'
-import { Shell } from './layout/Shell'
-import { createPages } from './pages'
+import { MainWindow } from './pages'
 import { uk } from './strings'
 
 export function App({ services }: { services: Services }) {
@@ -30,7 +29,7 @@ export function App({ services }: { services: Services }) {
           </div>
         )}
         {mode === 'auth' && <AuthScreen />}
-        {(mode === 'online' || mode === 'offline') && <Shell pages={createPages()} />}
+        {(mode === 'online' || mode === 'offline') && <MainWindow />}
         <Toasts />
       </div>
     </ServicesContext.Provider>

@@ -97,6 +97,31 @@ export const uk = {
     added: (count: number) => `Додано треків: ${count}`
   },
 
+  playlists: {
+    newPlaylist: 'Новий плейлист',
+    importM3u: 'Імпорт M3U',
+    exportM3u: 'Експорт M3U',
+    title: 'Назва',
+    description: 'Опис',
+    titleHint: 'Можна залишити порожньою — назва з’явиться автоматично',
+    create: 'Створити',
+    cancel: 'Скасувати',
+    play: 'Відтворити',
+    undo: 'Скасувати дію',
+    redo: 'Повторити дію',
+    remove: 'Видалити плейлист',
+    removeTrack: 'Прибрати з плейлиста',
+    confirmRemove: (title: string) => `Видалити плейлист «${title}»? Цю дію не можна скасувати`,
+    removed: (title: string) => `Плейлист «${title}» видалено`,
+    added: (title: string) => `Додано до «${title}»`,
+    imported: (title: string, count: number) => `Створено плейлист «${title}», треків: ${count}`,
+    importSkipped: (names: string) => `Не знайдено в каталозі: ${names}`,
+    exported: 'Плейлист збережено у файл',
+    empty: 'Плейлист порожній. Додайте треки через контекстне меню в каталозі',
+    tracksCount: (n: number) => `Треків: ${n}`,
+    dragHint: 'Перетягуйте рядки, щоб змінити порядок; Delete прибирає виділені'
+  },
+
   close: 'Закрити',
   comingSoon: 'Розділ з’явиться незабаром',
 

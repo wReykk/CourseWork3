@@ -24,6 +24,7 @@ const bridge: ResonanceBridge = {
     rescanSaved: () => ipcRenderer.invoke(IPC.localRescan),
     pathForFile: (file) => webUtils.getPathForFile(file)
   },
+  saveFile: (options) => ipcRenderer.invoke(IPC.saveFile, options),
   onMediaKey: (cb) => {
     const listener = (_e: Electron.IpcRendererEvent, command: PlayerCommandId) => cb(command)
     ipcRenderer.on(IPC.mediaKey, listener)
