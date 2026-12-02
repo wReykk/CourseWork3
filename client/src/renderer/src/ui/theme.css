@@ -887,3 +887,291 @@ h3 {
 .tracks__row[draggable='true'] {
   cursor: grab;
 }
+
+/* ---------- player bar ---------- */
+
+.player {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(360px, 2fr) minmax(200px, 1fr);
+  align-items: center;
+  gap: 24px;
+  padding: 12px 20px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.player__track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.player__text {
+  display: grid;
+  min-width: 0;
+}
+
+.player__title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player__artist {
+  font-size: 13px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.player__center {
+  display: grid;
+  gap: 6px;
+}
+
+.player__controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+}
+
+.control {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.control:hover:not(:disabled) {
+  color: var(--ink);
+  background: var(--surface-sunk);
+}
+
+.control[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.control--main {
+  width: 44px;
+  height: 44px;
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.control--main:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.control:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.player__seek {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  gap: 10px;
+}
+
+.player__time {
+  font-size: 12px;
+  color: var(--ink-soft);
+  text-align: center;
+}
+
+.player__wave {
+  height: 30px;
+}
+
+.player__side {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+}
+
+.volume {
+  width: 110px;
+  accent-color: var(--accent);
+}
+
+/* ---------- drawers ---------- */
+
+.drawer {
+  grid-area: drawer;
+  width: 360px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  background: var(--surface);
+  border-left: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.drawer__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.drawer__head h2 {
+  font-size: 20px;
+}
+
+.drawer__foot {
+  margin-top: auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.switch input {
+  accent-color: var(--accent);
+  width: 18px;
+  height: 18px;
+}
+
+.eq__bands {
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 2px;
+  padding: 12px 4px;
+  background: var(--surface-sunk);
+  border-radius: 12px;
+}
+
+.eq__bands--off {
+  opacity: 0.45;
+}
+
+.eq__divider {
+  width: 1px;
+  background: var(--line);
+  margin: 8px 2px;
+}
+
+.band {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  width: 26px;
+}
+
+.band__value {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.band__slider {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  height: 150px;
+  width: 22px;
+  accent-color: var(--accent);
+}
+
+.band__label {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.eq__presets {
+  display: grid;
+  gap: 8px;
+}
+
+.eq__presets h3,
+.queue-section h3 {
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.preset-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+
+.preset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 8px;
+}
+
+.preset--active {
+  background: var(--accent-soft);
+}
+
+.preset__name {
+  font: inherit;
+  border: none;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  padding: 6px 4px;
+  cursor: pointer;
+  flex: 1;
+}
+
+.preset--active .preset__name {
+  font-weight: 600;
+}
+
+.preset__actions {
+  display: flex;
+}
+
+.preset-form {
+  display: flex;
+  gap: 8px;
+}
+
+.preset-form .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.queue-section {
+  display: grid;
+  gap: 6px;
+}
+
+.queue-list {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+.queue-list li {
+  display: grid;
+}
+
+.queue-list__title {
+  font-weight: 500;
+}
