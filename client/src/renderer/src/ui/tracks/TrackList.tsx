@@ -1,9 +1,10 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { ApiError } from '@renderer/api/errors'
 import { itemArtist, type PlayableItem } from '@renderer/audio/types'
-import { useServices } from '@renderer/store/services'
+import { useServices, type Services } from '@renderer/store/services'
 import type { LocalTrack } from '@shared/types'
 import { formatDuration } from '../common/format'
+import { useModel } from '../common/hooks'
 import { uk } from '../strings'
 import { setDraggedTracks } from './dragTracks'
 import { TrackContextMenu, type PlaylistTarget } from './TrackContextMenu'
@@ -43,6 +44,9 @@ export function TrackList({
   const [info, setInfo] = useState<PlayableItem | null>(null)
   const [likes, setLikes] = useState<Record<string, boolean>>({})
   const closeMenu = useCallback(() => setMenu(null), [])
+  const player = services.player as Services['player'] | undefined
+  const subscribe = useCallback((cb: () => void) => player?.onChange(cb) ?? (() => {}), [player])
+  const playerPlaying = useModel(subscribe, () => player?.state.playing ?? false)
 
   if (items.length === 0) {
     return <p className="empty">{uk.tracks.empty}</p>
@@ -110,7 +114,15 @@ export function TrackList({
                 setMenu({ index, x: e.clientX, y: e.clientY })
               }}
             >
-              <span className="tracks__index">{index + 1}</span>
+              <span className="tracks__index">
+                <span className="tracks__number">{index + 1}</span>
+                <PlayButton
+                  current={playing}
+                  playing={playing && playerPlaying}
+                  title={item.track.title}
+                  onClick={() => (playing && player ? void player.playPause() : onPlay(index))}
+                />
+              </span>
               <span className="tracks__title">
                 <span className="tracks__name">{item.track.title}</span>
                 <span className="tracks__artist">{itemArtist(item)}</span>
@@ -167,5 +179,38 @@ export function TrackList({
       )}
       {info && <TrackInfo item={info} onClose={() => setInfo(null)} />}
     </>
+  )
+}
+
+/**
+ * One click instead of a double click: the row number turns into ▶ under the pointer (always shown on the
+ * current row, where it pauses and resumes instead of starting over).
+ */
+function PlayButton({
+  current,
+  playing,
+  title,
+  onClick
+}: {
+  current: boolean
+  playing: boolean
+  title: string
+  onClick(): void
+}) {
+  return (
+    <button
+      className={current ? 'tracks__play tracks__play--current' : 'tracks__play'}
+      aria-label={playing ? uk.player.pause : uk.tracks.playTrack(title)}
+      title={playing ? uk.player.pause : uk.tracks.play}
+      onClick={(e) => {
+        e.stopPropagation()
+        onClick()
+      }}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+        <path d={playing ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5v14l11-7z'} fill="currentColor" />
+      </svg>
+    </button>
   )
 }

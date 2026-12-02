@@ -626,6 +626,48 @@ h3 {
   font-weight: 600;
 }
 
+/* The row number turns into a play button under the pointer; the current row always shows its button. */
+.tracks__index {
+  position: relative;
+}
+
+.tracks__play {
+  position: absolute;
+  inset: 50% auto auto 0;
+  transform: translateY(-50%);
+  display: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: -6px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.tracks__play:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.tracks__row:hover .tracks__play,
+.tracks__row:focus-within .tracks__play,
+.tracks__play--current {
+  display: grid;
+}
+
+.tracks__row:hover .tracks__number,
+.tracks__row:focus-within .tracks__number,
+.tracks__row--playing .tracks__number {
+  visibility: hidden;
+}
+
+.tracks__row--playing .tracks__play {
+  color: var(--playing);
+}
+
 .tracks__index,
 .tracks__format,
 .tracks__num {
