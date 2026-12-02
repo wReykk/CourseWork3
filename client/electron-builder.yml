@@ -1,0 +1,34 @@
+appId: ua.kpi.resonance
+productName: Resonance
+copyright: Copyright © 2026 drew
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+  artifactName: Resonance Setup ${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Resonance
+  language: '1058'
+# Described for НФВ-09/14; built only on their own OS.
+mac:
+  target: dmg
+  category: public.app-category.music
+  icon: build/icon.png
+linux:
+  target: AppImage
+  category: Audio
+  icon: build/icon.png
