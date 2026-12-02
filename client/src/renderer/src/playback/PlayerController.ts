@@ -58,6 +58,8 @@ async function mapLimited<T, R>(items: T[], limit: number, fn: (item: T) => Prom
 export class PlayerController {
   private snapshot: PlayerViewState
   private readonly listeners = new Set<() => void>()
+  /** Number of the latest startCurrent: an older one that fails was superseded, not broken. */
+  private startSeq = 0
 
   constructor(private readonly deps: PlayerControllerDeps) {
     this.snapshot = this.read()
@@ -239,9 +241,13 @@ export class PlayerController {
     return () => this.listeners.delete(cb)
   }
 
-  /** Loads and plays the queue's current entry; one that cannot be loaded is reported and skipped. */
+  /**
+   * Loads and plays the queue's current entry; one that cannot be loaded is reported and skipped. A start that
+   * is interrupted (another track started, or pause pressed while the track still buffers) is not an error.
+   */
   protected async startCurrent(): Promise<void> {
     const { facade, queue } = this.deps
+    const start = ++this.startSeq
     for (let attempts = 0; attempts <= queue.list.length + queue.upNext.length; attempts++) {
       const entry = queue.current
       if (!entry) {
@@ -254,7 +260,11 @@ export class PlayerController {
         await facade.play()
         this.emit()
         return
-      } catch {
+      } catch (e) {
+        if (start !== this.startSeq || isAbort(e)) {
+          this.emit()
+          return
+        }
         this.deps.notify(uk.unsupportedFormat)
         queue.advance('skip')
       }
@@ -300,4 +310,10 @@ export class PlayerController {
     this.snapshot = this.read()
     this.listeners.forEach((cb) => cb())
   }
+}
+
+/** The browser's "play() was interrupted by a new load request / by pause()". */
+function isAbort(e: unknown): boolean {
+  // a DOMException, which is not an Error subclass in every runtime
+  return typeof e === 'object' && e !== null && (e as { name?: unknown }).name === 'AbortError'
 }

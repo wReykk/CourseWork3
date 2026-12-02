@@ -14,9 +14,16 @@ export class FakeFacade implements PlayerAudio {
   seeks: number[] = []
   stops = 0
   failLoad: Error | null = null
+  /**
+   * Like a browser on a slow network: play() waits for data until `finishPlay()`; a load() or pause() meanwhile
+   * rejects the waiting play() with an AbortError ("interrupted by a new load request" / "by a call to pause()").
+   */
+  slowPlay = false
+  private pendingPlay: { resolve(): void; reject(e: Error): void } | null = null
   private readonly listeners = new Map<string, Set<(e: never) => void>>()
 
   async load(item: PlayableItem, startAtSec = 0): Promise<void> {
+    this.abortPendingPlay('The play() request was interrupted by a new load request.')
     if (this.failLoad) throw this.failLoad
     this.current = item
     this.position = startAtSec
@@ -25,9 +32,21 @@ export class FakeFacade implements PlayerAudio {
   }
   async play(): Promise<void> {
     this.playing = true
+    if (this.slowPlay) {
+      await new Promise<void>((resolve, reject) => (this.pendingPlay = { resolve, reject }))
+    }
+  }
+  finishPlay(): void {
+    this.pendingPlay?.resolve()
+    this.pendingPlay = null
   }
   pause(): void {
+    this.abortPendingPlay('The play() request was interrupted by a call to pause().')
     this.playing = false
+  }
+  private abortPendingPlay(message: string): void {
+    this.pendingPlay?.reject(new DOMException(message, 'AbortError'))
+    this.pendingPlay = null
   }
   stop(): void {
     this.stops++

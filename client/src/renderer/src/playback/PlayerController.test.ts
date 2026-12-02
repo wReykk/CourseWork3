@@ -155,6 +155,36 @@ describe('PlayerController', () => {
     expect(facade.loads).toHaveLength(loadsBefore)
   })
 
+  it('starting another track while the first still buffers is not an error: the new one plays', async () => {
+    const { controller, facade, queue, notify } = setup()
+    facade.slowPlay = true
+
+    const first = controller.playList([a, b, c], 0)
+    await flush()
+    const second = controller.playList([a, b, c], 2)
+    await flush()
+    facade.finishPlay()
+    await Promise.all([first, second])
+
+    expect(notify).not.toHaveBeenCalled()
+    expect(queue.current?.item).toBe(c)
+    expect(facade.current).toBe(c)
+  })
+
+  it('pausing a track that still buffers is not an error and keeps the track', async () => {
+    const { controller, facade, queue, notify } = setup()
+    facade.slowPlay = true
+
+    const started = controller.playList([a, b], 0)
+    await flush()
+    await controller.playPause()
+    await started
+
+    expect(notify).not.toHaveBeenCalled()
+    expect(queue.current?.item).toBe(a)
+    expect(facade.playing).toBe(false)
+  })
+
   it('playPause, seek, volume, shuffle and repeat', async () => {
     const { facade, controller } = setup()
     await controller.playList([a, b], 0)
