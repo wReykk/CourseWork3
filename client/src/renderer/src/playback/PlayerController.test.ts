@@ -4,12 +4,13 @@ import { PlaybackQueue } from './PlaybackQueue'
 import { PlayerController } from './PlayerController'
 import { FakeFacade, catalogItem, flush, localItem } from './testing'
 
-function setup(recordListen = vi.fn(async (_id: string, _sec: number) => {})) {
+function setup(recordListen = vi.fn(async (_id: string, _sec: number) => {}), serverUp = true) {
   const facade = new FakeFacade()
   const queue = new PlaybackQueue()
   const notify = vi.fn()
-  const controller = new PlayerController({ facade, queue, recordListen, notify })
-  return { facade, queue, notify, recordListen, controller }
+  const serverReachable = vi.fn(async () => serverUp)
+  const controller = new PlayerController({ facade, queue, recordListen, notify, serverReachable })
+  return { facade, queue, notify, recordListen, controller, serverReachable }
 }
 
 const a = catalogItem('a')
@@ -106,6 +107,45 @@ describe('PlayerController', () => {
     await flush()
 
     expect(notify).toHaveBeenCalledWith(uk.unsupportedFormat)
+  })
+
+  it('server stopped: one connection message, playback stops, no skipping through the list', async () => {
+    const { facade, controller, queue, notify } = setup(undefined, false)
+    ;[a, b, c].forEach((i) => facade.unplayable.add(i))
+
+    await controller.playList([a, b, c], 0)
+    await flush()
+
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify).toHaveBeenCalledWith(uk.connectionLost)
+    expect(queue.current?.item).toBe(a)
+    expect(facade.loads).toHaveLength(1)
+    expect(facade.playing).toBe(false)
+  })
+
+  it('a broken file while the server is up: one message per track, then the next one plays', async () => {
+    const { facade, controller, notify } = setup()
+    facade.unplayable.add(a)
+
+    await controller.playList([a, b], 0)
+    await flush()
+
+    expect(notify).toHaveBeenCalledTimes(1)
+    expect(notify).toHaveBeenCalledWith(uk.unsupportedFormat)
+    expect(controller.state.current?.item).toBe(b)
+  })
+
+  it('a local file that cannot be played is skipped without asking the server', async () => {
+    const { facade, controller, notify, serverReachable } = setup(undefined, false)
+    const local = localItem('Пісня')
+    facade.unplayable.add(local)
+
+    await controller.playList([local, a], 0)
+    await flush()
+
+    expect(serverReachable).not.toHaveBeenCalled()
+    expect(notify).toHaveBeenCalledWith(uk.unsupportedFormat)
+    expect(controller.state.current?.item).toBe(a)
   })
 
   it('network error pauses with message', async () => {
