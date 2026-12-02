@@ -1,0 +1,124 @@
+import type { RepeatMode } from '@renderer/api/types'
+import type { PlayableItem } from '@renderer/audio/types'
+import { createIterator, type PlaybackIterator } from './iterators'
+import type { Rng } from './random'
+
+/** One slot of the queue; `key` tells apart two slots holding the same track (React list keys, removal). */
+export interface QueueEntry {
+  key: string
+  item: PlayableItem
+}
+
+/**
+ * What plays and what comes next. The list (album, playlist, search results…) is walked by an iterator chosen
+ * from shuffle/repeat; tracks added with "Відтворити наступним" / "Додати в чергу" (`upNext`) are played first.
+ * Switching shuffle or repeat rebuilds the iterator from the current track without stopping it.
+ */
+export class PlaybackQueue {
+  private entries: QueueEntry[] = []
+  private queued: QueueEntry[] = []
+  private iterator: PlaybackIterator | null = null
+  private currentEntry: QueueEntry | null = null
+  private shuffle = false
+  private repeat: RepeatMode = 'OFF'
+  private keySeq = 0
+  private readonly listeners = new Set<() => void>()
+
+  constructor(private readonly rng: Rng = Math.random) {}
+
+  get current(): QueueEntry | null {
+    return this.currentEntry
+  }
+
+  get list(): readonly QueueEntry[] {
+    return this.entries
+  }
+
+  get upNext(): readonly QueueEntry[] {
+    return this.queued
+  }
+
+  get shuffleOn(): boolean {
+    return this.shuffle
+  }
+
+  get repeatMode(): RepeatMode {
+    return this.repeat
+  }
+
+  setList(items: PlayableItem[], start: number): void {
+    this.entries = items.map((item) => this.entry(item))
+    const from = Math.min(Math.max(start, 0), Math.max(items.length - 1, 0))
+    this.iterator = items.length > 0 ? this.makeIterator(from) : null
+    this.currentEntry = this.entries[from] ?? null
+    this.emit()
+  }
+
+  /** The next entry: queued tracks first, then the list in iterator order; null at the end (and nothing plays). */
+  advance(reason: 'ended' | 'skip'): QueueEntry | null {
+    const queued = this.queued.shift()
+    if (queued) {
+      this.currentEntry = queued
+    } else {
+      const index = this.iterator ? (reason === 'ended' ? this.iterator.next() : this.iterator.skip()) : null
+      this.currentEntry = index === null ? null : (this.entries[index] ?? null)
+    }
+    this.emit()
+    return this.currentEntry
+  }
+
+  back(): QueueEntry | null {
+    const index = this.iterator?.previous() ?? null
+    if (index === null) {
+      return null
+    }
+    this.currentEntry = this.entries[index] ?? null
+    this.emit()
+    return this.currentEntry
+  }
+
+  setShuffle(on: boolean): void {
+    this.shuffle = on
+    this.rebuild()
+  }
+
+  setRepeat(mode: RepeatMode): void {
+    this.repeat = mode
+    this.rebuild()
+  }
+
+  /** Right after the current track, before anything queued earlier. */
+  playNext(items: PlayableItem[]): void {
+    this.queued = [...items.map((i) => this.entry(i)), ...this.queued]
+    this.emit()
+  }
+
+  addToQueue(items: PlayableItem[]): void {
+    this.queued = [...this.queued, ...items.map((i) => this.entry(i))]
+    this.emit()
+  }
+
+  onChange(cb: () => void): () => void {
+    this.listeners.add(cb)
+    return () => this.listeners.delete(cb)
+  }
+
+  private rebuild(): void {
+    if (this.iterator) {
+      this.iterator = this.makeIterator(this.iterator.index)
+    }
+    this.emit()
+  }
+
+  private makeIterator(start: number): PlaybackIterator {
+    return createIterator(this.entries.length, start, { shuffle: this.shuffle, repeat: this.repeat }, this.rng)
+  }
+
+  private entry(item: PlayableItem): QueueEntry {
+    return { key: `q${++this.keySeq}`, item }
+  }
+
+  private emit(): void {
+    this.listeners.forEach((cb) => cb())
+  }
+}
