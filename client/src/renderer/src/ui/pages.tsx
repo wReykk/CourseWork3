@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { createPlayerCommands } from '@renderer/playback/commands'
 import { useServices } from '@renderer/store/services'
+import { AdminPage } from './admin/AdminPage'
 import { AlbumPage, ArtistPage } from './catalog/AlbumPage'
 import { HomePage } from './catalog/HomePage'
 import { SearchPage } from './catalog/SearchPage'
@@ -27,7 +28,8 @@ export function createPages(playlistProps?: PlaylistProps): Record<string, (id?:
     local: () => <LocalFilesPage />,
     album: (id) => (id ? <AlbumPage key={id} id={id} playlistProps={playlistProps} /> : null),
     artist: (id) => (id ? <ArtistPage key={id} id={id} playlistProps={playlistProps} /> : null),
-    playlist: (id) => (id ? <PlaylistPage key={id} id={id} /> : null)
+    playlist: (id) => (id ? <PlaylistPage key={id} id={id} /> : null),
+    admin: () => <AdminPage />
   }
 }
 
