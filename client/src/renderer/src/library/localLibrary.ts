@@ -2,11 +2,46 @@ import { uk } from '@renderer/ui/strings'
 import type { ConfigBridge, LocalFilesBridge } from '@shared/bridge'
 import type { LocalTrack, LocalTrackEdit, ScanResult, SkippedFile } from '@shared/types'
 
-/** "Пропущено 2 файл(ів): a.wma, b.flac" — or null when nothing was skipped (табл. 1.9, 3а). */
+/** Extensions of audio files: one of these that could not be played is worth telling the user about. */
+const AUDIO_EXTENSIONS = new Set([
+  'mp3',
+  'flac',
+  'wav',
+  'ogg',
+  'oga',
+  'opus',
+  'm4a',
+  'aac',
+  'mp4',
+  'wma',
+  'ape',
+  'aiff',
+  'aif',
+  'wv',
+  'mka',
+  'webm',
+  'dsf'
+])
+
+const NAMES_SHOWN = 3
+
+/**
+ * "Пропущено 2 файл(ів): a.wma, b.flac" — or null when nothing worth reporting was skipped. Damaged audio and
+ * audio of an unsupported format are reported; pictures, text and other files next to the music are not.
+ */
 export function skippedSummary(skipped: SkippedFile[]): string | null {
-  if (skipped.length === 0) return null
-  const names = skipped.map((s) => s.path.split(/[\\/]/).pop() ?? s.path)
-  return uk.library.skipped(skipped.length, names.join(', '))
+  const names = skipped
+    .filter((s) => s.reason === 'UNREADABLE' || AUDIO_EXTENSIONS.has(extension(s.path)))
+    .map((s) => s.path.split(/[\\/]/).pop() ?? s.path)
+  if (names.length === 0) return null
+  const shown = names.slice(0, NAMES_SHOWN).join(', ')
+  const rest = names.length - NAMES_SHOWN
+  return uk.library.skipped(names.length, rest > 0 ? `${shown} ${uk.library.andMore(rest)}` : shown)
+}
+
+function extension(path: string): string {
+  const dot = path.lastIndexOf('.')
+  return dot < 0 ? '' : path.slice(dot + 1).toLowerCase()
 }
 
 interface Prefs {
@@ -60,9 +95,9 @@ export class LocalLibrary {
     }
   }
 
-  /** Saved folders, at start; quiet unless something was skipped. */
-  rescan(): Promise<void> {
-    return this.take(this.bridge.rescanSaved(), false)
+  /** Rescans the saved folders; at start-up (`quiet`) skipped files are not reported again. */
+  rescan(options: { quiet?: boolean } = {}): Promise<void> {
+    return this.take(this.bridge.rescanSaved(), false, options.quiet ?? false)
   }
 
   /** Renames a track inside the app. The title must not be empty; an empty album means "no album". */
@@ -119,7 +154,7 @@ export class LocalLibrary {
   }
 
   /** `chosen`: the user picked these files now, so the ones removed earlier come back. */
-  private async take(scan: Promise<ScanResult>, chosen: boolean): Promise<void> {
+  private async take(scan: Promise<ScanResult>, chosen: boolean, quiet = false): Promise<void> {
     const [result, prefs] = await Promise.all([scan, this.loadPrefs()])
     for (const track of result.tracks) {
       this.byPath.set(track.path, track)
@@ -128,7 +163,7 @@ export class LocalLibrary {
       result.tracks.forEach((t) => prefs.removed.delete(t.path))
       await this.config.update({ localRemoved: [...prefs.removed] })
     }
-    const summary = skippedSummary(result.skipped)
+    const summary = quiet ? null : skippedSummary(result.skipped)
     if (summary) {
       this.notify(summary, 'error')
     }

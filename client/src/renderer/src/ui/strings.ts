@@ -97,6 +97,7 @@ export const uk = {
     dropHint: 'Перетягніть сюди аудіофайли або папки',
     localEmpty: 'Додайте файли або папку з музикою з цього комп’ютера',
     skipped: (count: number, names: string) => `Пропущено ${count} файл(ів): ${names}`,
+    andMore: (count: number) => `та ще ${count}`,
     added: (count: number) => `Додано треків: ${count}`,
     edit: 'Редагувати відомості',
     editTitle: 'Відомості про трек',
