@@ -31,6 +31,10 @@ public interface TrackRepository extends JpaRepository<Track, UUID> {
 
     List<Track> findByTitleIgnoreCaseOrderByPlayCountDesc(String title);
 
+    boolean existsByAlbum_Id(UUID albumId);
+
+    boolean existsByArtists_Id(UUID artistId);
+
     /** Atomic increment in the database: concurrent listens cannot overwrite each other's count. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Track t SET t.playCount = t.playCount + 1 WHERE t.id = :id")

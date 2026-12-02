@@ -1,7 +1,9 @@
 package ua.kpi.resonance.admin;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -111,15 +113,34 @@ public class CatalogAdminService {
 
     /**
      * Removes the track, its playlist entries (playlists are renumbered and get a new version), likes and
-     * history. Its audio files are deleted from disk only after the database change commits.
+     * history. An album or artist left without tracks goes too, so the catalog shows no empty pages. Audio
+     * files and the cover of a removed album are deleted from disk only after the database change commits.
      */
     public void deleteTrack(UUID trackId) {
         Track track = tracks.findById(trackId).orElseThrow(() -> ApiException.notFound("Трек"));
-        List<String> paths = track.getFiles().stream().map(AudioFileEntity::getStoragePath).toList();
+        List<String> paths = new ArrayList<>(track.getFiles().stream().map(AudioFileEntity::getStoragePath).toList());
+        Album album = track.getAlbum();
+        Set<Artist> involved = new LinkedHashSet<>(track.getArtists());
+        if (album != null) {
+            involved.addAll(album.getArtists());
+        }
         playlists.removeTrackEverywhere(trackId);
         // The files are loaded into the session; delete them explicitly so none points at a removed track.
         audioFiles.deleteAll(track.getFiles());
         tracks.delete(track);
+        tracks.flush();
+        if (album != null && !tracks.existsByAlbum_Id(album.getId())) {
+            if (album.getCoverPath() != null) {
+                paths.add(album.getCoverPath());
+            }
+            albums.delete(album);
+            albums.flush();
+        }
+        for (Artist artist : involved) {
+            if (!tracks.existsByArtists_Id(artist.getId()) && !albums.existsByArtists_Id(artist.getId())) {
+                artists.delete(artist);
+            }
+        }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
