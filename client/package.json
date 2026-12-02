@@ -16,6 +16,7 @@
     "dist": "electron-vite build && electron-builder --win"
   },
   "dependencies": {
+    "@fontsource/onest": "5.3.1",
     "music-metadata": "12.5.0",
     "zustand": "5.1.0"
   },

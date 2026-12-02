@@ -152,6 +152,19 @@ export class PlayerController {
   }
 
   /**
+   * After logout catalog tracks cannot be streamed: they leave the queue, and if one is playing it stops.
+   * A local file keeps playing.
+   */
+  dropCatalogItems(): void {
+    const { facade, queue } = this.deps
+    if (queue.current?.item.kind === 'CATALOG') {
+      facade.stop()
+    }
+    queue.retain((item) => item.kind === 'LOCAL')
+    this.emit()
+  }
+
+  /**
    * Snapshot of what plays (list, current track, position, volume, modes) for saving on exit. A track
    * queued with "Відтворити наступним" that is playing right now is kept as the first item.
    */

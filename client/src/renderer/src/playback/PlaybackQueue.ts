@@ -98,6 +98,20 @@ export class PlaybackQueue {
     this.emit()
   }
 
+  /**
+   * Keeps only entries that pass `keep` (e.g. local files after logout). The current entry stays current if
+   * it passes; otherwise nothing is current.
+   */
+  retain(keep: (item: PlayableItem) => boolean): void {
+    const current = this.currentEntry
+    this.entries = this.entries.filter((e) => keep(e.item))
+    this.queued = this.queued.filter((e) => keep(e.item))
+    const index = current ? this.entries.indexOf(current) : -1
+    this.currentEntry = current && keep(current.item) ? current : null
+    this.iterator = this.entries.length > 0 ? this.makeIterator(Math.max(index, 0)) : null
+    this.emit()
+  }
+
   onChange(cb: () => void): () => void {
     this.listeners.add(cb)
     return () => this.listeners.delete(cb)
