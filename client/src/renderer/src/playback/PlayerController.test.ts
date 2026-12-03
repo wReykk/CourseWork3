@@ -137,6 +137,24 @@ describe('PlayerController', () => {
     expect(facade.stops).toBe(1)
   })
 
+  it('a local track renamed in the library shows the new name in the player and the queue, without a reload', async () => {
+    const { controller, queue, facade } = setup()
+    const song = localItem('Пісня')
+    const later = localItem('Потім')
+    await controller.playList([song, a], 0)
+    queue.addToQueue([later])
+    const loadsBefore = facade.loads.length
+
+    controller.updateLocalTracks((path) =>
+      song.kind === 'LOCAL' && path === song.track.path ? { ...song.track, title: 'Нова назва' } : undefined
+    )
+
+    expect(controller.state.current?.item.track.title).toBe('Нова назва')
+    expect(queue.list.map((e) => e.item.track.title)).toEqual(['Нова назва', 'Трек a'])
+    expect(queue.upNext.map((e) => e.item.track.title)).toEqual(['Потім'])
+    expect(facade.loads).toHaveLength(loadsBefore)
+  })
+
   it('playPause, seek, volume, shuffle and repeat', async () => {
     const { facade, controller } = setup()
     await controller.playList([a, b], 0)

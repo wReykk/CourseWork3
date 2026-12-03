@@ -28,6 +28,7 @@ export class LocalLibrary {
   private readonly listeners = new Set<() => void>()
   private prefs: Promise<Prefs> | null = null
   private edited = new Set<string>()
+  private shown = new Map<string, LocalTrack>()
 
   constructor(
     private readonly bridge: LocalFilesBridge,
@@ -97,6 +98,11 @@ export class LocalLibrary {
     return this.edited.has(path)
   }
 
+  /** The track as the list shows it (with the user's edit); undefined when it is not in the list. */
+  find(path: string): LocalTrack | undefined {
+    return this.shown.get(path)
+  }
+
   /** The track as its file describes it, for "Відновити з файлу". */
   original(path: string): LocalTrack | undefined {
     return this.byPath.get(path)
@@ -135,6 +141,7 @@ export class LocalLibrary {
       .filter((t) => !prefs.removed.has(t.path))
       .map((t) => withEdit(t, prefs.edits[t.path]))
       .sort((a, b) => a.title.localeCompare(b.title, 'uk'))
+    this.shown = new Map(this.snapshot.map((t) => [t.path, t]))
     this.listeners.forEach((cb) => cb())
   }
 

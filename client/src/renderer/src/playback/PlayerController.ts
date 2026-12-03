@@ -2,6 +2,7 @@ import type { QueueItemDto, RepeatMode } from '@renderer/api/types'
 import type { AudioFacade } from '@renderer/audio/AudioFacade'
 import type { PlayableItem } from '@renderer/audio/types'
 import { uk } from '@renderer/ui/strings'
+import type { LocalTrack } from '@shared/types'
 import type { PlaybackQueue, QueueEntry } from './PlaybackQueue'
 import { PlayerMemento, toQueueItem } from './PlayerMemento'
 
@@ -155,6 +156,16 @@ export class PlayerController {
    * After logout catalog tracks cannot be streamed: they leave the queue, and if one is playing it stops.
    * A local file keeps playing.
    */
+  /** Shows the current version of local tracks (renamed in the library) in the player and the queue. */
+  updateLocalTracks(lookup: (path: string) => LocalTrack | undefined): void {
+    this.deps.queue.replaceItems((item) => {
+      if (item.kind !== 'LOCAL') return item
+      const track = lookup(item.track.path)
+      return track && track !== item.track ? { kind: 'LOCAL', track } : item
+    })
+    this.emit()
+  }
+
   dropCatalogItems(): void {
     const { facade, queue } = this.deps
     if (queue.current?.item.kind === 'CATALOG') {
