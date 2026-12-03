@@ -51,14 +51,15 @@ const A = 'C:\\m\\a.mp3'
 const B = 'C:\\m\\b.mp3'
 
 describe('localLibrary', () => {
-  it('skipped summary message', async () => {
+  it('skipped summary message: damaged audio is named, pictures and text next to the music are not', async () => {
     const notify = vi.fn()
     const library = new LocalLibrary(
       bridge({
-        tracks: [track('C:\\m\\ok.mp3')],
+        tracks: [track('C:/m/ok.mp3')],
         skipped: [
-          { path: 'C:\\m\\Битий файл.flac', reason: 'UNREADABLE' },
-          { path: 'C:\\m\\notes.txt', reason: 'UNSUPPORTED' }
+          { path: 'C:/m/Битий файл.flac', reason: 'UNREADABLE' },
+          { path: 'C:/m/notes.txt', reason: 'UNSUPPORTED' },
+          { path: 'C:/m/cover.jpg', reason: 'UNSUPPORTED' }
         ]
       }),
       notify,
@@ -68,9 +69,41 @@ describe('localLibrary', () => {
     await library.addFolder()
 
     const message = notify.mock.calls[0]?.[0] as string
-    expect(message).toContain('2')
-    expect(message).toContain('Битий файл.flac')
-    expect(message).toContain('notes.txt')
+    expect(message).toBe('Пропущено 1 файл(ів): Битий файл.flac')
+  })
+
+  it('only pictures and text skipped: nothing to report', async () => {
+    const notify = vi.fn()
+    const library = new LocalLibrary(
+      bridge({ tracks: [], skipped: [{ path: 'C:/m/cover.jpg', reason: 'UNSUPPORTED' }] }),
+      notify,
+      config()
+    )
+
+    await library.addFolder()
+
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('a long list of skipped files names three and counts the rest', () => {
+    const skipped = ['a', 'b', 'c', 'd', 'e'].map((n) => ({ path: `C:/m/${n}.mp3`, reason: 'UNREADABLE' as const }))
+
+    expect(skippedSummary(skipped)).toBe('Пропущено 5 файл(ів): a.mp3, b.mp3, c.mp3 та ще 2')
+  })
+
+  it('the rescan at start-up is quiet; a rescan the user asked for reports', async () => {
+    const notify = vi.fn()
+    const library = new LocalLibrary(
+      bridge({ tracks: [], skipped: [{ path: 'C:/m/bad.mp3', reason: 'UNREADABLE' }] }),
+      notify,
+      config()
+    )
+
+    await library.rescan({ quiet: true })
+    expect(notify).not.toHaveBeenCalled()
+
+    await library.rescan()
+    expect(notify).toHaveBeenCalledTimes(1)
   })
 
   it('summary text', () => {

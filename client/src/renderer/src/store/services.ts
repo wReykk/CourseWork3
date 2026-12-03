@@ -151,7 +151,7 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
           appStore.getState().setServerDown(e instanceof ApiError && e.code === 'NETWORK')
           appStore.getState().setMode('auth')
         }
-        await local.rescan().catch(() => undefined)
+        await local.rescan({ quiet: true }).catch(() => undefined)
         await restorePlayer().catch(() => undefined)
         sync.start()
         bridge.onBeforeQuit(() => sync.flush())
