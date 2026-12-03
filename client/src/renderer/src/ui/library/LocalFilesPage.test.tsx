@@ -14,13 +14,12 @@ function song(n: number, title: string, artist: string, durationSec: number): Lo
 
 async function renderPage() {
   const tracks = [song(1, 'Apple', 'Charli XCX', 152), song(2, 'Seashore', 'Mitski', 90), song(3, 'Club classics', 'Charli XCX', 154)]
-  let saved = { localEdits: {}, localRemoved: [] } as unknown as AppConfig
+  let saved = { libraries: {}, lastLibraryOwner: null } as unknown as AppConfig
   const local = new LocalLibrary(
     {
       pickFiles: async () => ({ tracks, skipped: [] }),
-      pickFolder: async () => ({ tracks: [], skipped: [] }),
+      pickFolder: async () => ({ tracks: [], skipped: [], folder: null }),
       scan: async () => ({ tracks: [], skipped: [] }),
-      rescanSaved: async () => ({ tracks: [], skipped: [] }),
       pathForFile: () => ''
     },
     vi.fn(),

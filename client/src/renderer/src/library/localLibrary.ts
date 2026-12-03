@@ -1,5 +1,5 @@
 import { uk } from '@renderer/ui/strings'
-import type { ConfigBridge, LocalFilesBridge } from '@shared/bridge'
+import { LEGACY_LIBRARY, type ConfigBridge, type LocalFilesBridge, type LocalLibraryPrefs } from '@shared/bridge'
 import type { LocalTrack, LocalTrackEdit, ScanResult, SkippedFile } from '@shared/types'
 
 /** Extensions of audio files: one of these that could not be played is worth telling the user about. */
@@ -71,23 +71,28 @@ export function sortLocal(tracks: LocalTrack[], by: LocalSort): LocalTrack[] {
 }
 
 interface Prefs {
+  paths: string[]
   edits: Record<string, LocalTrackEdit>
   removed: Set<string>
 }
 
+const emptyPrefs = (): Prefs => ({ paths: [], edits: {}, removed: new Set() })
+
 /**
- * The "Локальні файли" section: tracks from this computer (ФВ-10). Files come from the dialogs, from drag and
- * drop, and from saved folders rescanned at start. Each scan reports what it skipped.
- *
- * The user may rename a track (title, artist, album) or remove it from the section. Both live only in the app's
- * config: the file keeps its own tags and stays on disk.
+ * The "Локальні файли" section: tracks from this computer (ФВ-10). Each account has its own library on this
+ * computer: the folders and files it added (rescanned when the library opens), its renamed tracks and the tracks
+ * it removed from the list. All of it lives only in the app's config: files keep their tags and stay on disk.
+ * Signed out the list is empty; offline it is the library of the account that signed in last.
  */
 export class LocalLibrary {
   /** Tracks as the files describe them (before the user's edits). */
   private byPath = new Map<string, LocalTrack>()
   private snapshot: LocalTrack[] = []
   private readonly listeners = new Set<() => void>()
-  private prefs: Promise<Prefs> | null = null
+  private owner: string | null = null
+  private prefs: Prefs = emptyPrefs()
+  /** Number of the latest open(): a scan of a library that was closed meanwhile is dropped. */
+  private openSeq = 0
   private edited = new Set<string>()
   private shown = new Map<string, LocalTrack>()
 
@@ -96,6 +101,39 @@ export class LocalLibrary {
     private readonly notify: (message: string, kind?: 'info' | 'error') => void,
     private readonly config: Pick<ConfigBridge, 'get' | 'update'>
   ) {}
+
+  /** Shows the library of `owner` (an account id), or an empty list for null. Quiet: no skipped-files message. */
+  async open(owner: string | null): Promise<void> {
+    const seq = ++this.openSeq
+    this.owner = owner
+    this.byPath = new Map()
+    this.prefs = emptyPrefs()
+    if (owner) {
+      const config = await this.config.get()
+      const libraries = { ...config.libraries }
+      let stored = libraries[owner]
+      const legacy = libraries[LEGACY_LIBRARY]
+      if (!stored && legacy) {
+        stored = legacy
+        delete libraries[LEGACY_LIBRARY]
+        libraries[owner] = legacy
+      }
+      if (seq !== this.openSeq) return
+      this.prefs = stored
+        ? { paths: [...stored.paths], edits: { ...stored.edits }, removed: new Set(stored.removed) }
+        : emptyPrefs()
+      await this.config.update({ libraries, lastLibraryOwner: owner })
+    }
+    this.changed()
+    if (this.prefs.paths.length > 0) {
+      await this.take(this.bridge.scan(this.prefs.paths), false, true, seq)
+    }
+  }
+
+  /** Offline: the library of the account that signed in last on this computer. */
+  async openLast(): Promise<void> {
+    await this.open((await this.config.get()).lastLibraryOwner)
+  }
 
   /** Sorted by title; the same array until the next change (safe for React's useSyncExternalStore). */
   get tracks(): LocalTrack[] {
@@ -106,24 +144,30 @@ export class LocalLibrary {
     return this.snapshot
   }
 
-  addFiles(): Promise<void> {
-    return this.take(this.bridge.pickFiles(), true)
+  async addFiles(): Promise<void> {
+    const result = await this.bridge.pickFiles()
+    await this.remember(result.tracks.map((t) => t.path))
+    await this.take(Promise.resolve(result), true)
   }
 
-  addFolder(): Promise<void> {
-    return this.take(this.bridge.pickFolder(), true)
+  async addFolder(): Promise<void> {
+    const { folder, ...result } = await this.bridge.pickFolder()
+    if (folder) await this.remember([folder])
+    await this.take(Promise.resolve(result), true)
   }
 
+  /** Files or folders dropped onto the window: they join the library like the ones from the dialogs. */
   async dropPaths(paths: string[]): Promise<void> {
     const real = paths.filter((p) => p.length > 0)
     if (real.length > 0) {
+      await this.remember(real)
       await this.take(this.bridge.scan(real), true)
     }
   }
 
-  /** Rescans the saved folders; at start-up (`quiet`) skipped files are not reported again. */
-  rescan(options: { quiet?: boolean } = {}): Promise<void> {
-    return this.take(this.bridge.rescanSaved(), false, options.quiet ?? false)
+  /** "Оновити": scans the library's folders and files again and reports what it skipped. */
+  rescan(): Promise<void> {
+    return this.take(this.bridge.scan(this.prefs.paths), false)
   }
 
   /** Renames a track inside the app. The title must not be empty; an empty album means "no album". */
@@ -131,27 +175,24 @@ export class LocalLibrary {
     const title = edit.title.trim()
     if (title.length === 0) throw new Error('title is empty')
     const album = edit.album?.trim() || null
-    const prefs = await this.loadPrefs()
-    prefs.edits = { ...prefs.edits, [path]: { title, artist: edit.artist.trim(), album } }
-    await this.config.update({ localEdits: prefs.edits })
-    this.changed(prefs)
+    this.prefs.edits = { ...this.prefs.edits, [path]: { title, artist: edit.artist.trim(), album } }
+    await this.persist()
+    this.changed()
   }
 
   /** Drops the edit: the track shows the tags of its file again. */
   async resetEdit(path: string): Promise<void> {
-    const prefs = await this.loadPrefs()
-    const { [path]: _dropped, ...rest } = prefs.edits
-    prefs.edits = rest
-    await this.config.update({ localEdits: prefs.edits })
-    this.changed(prefs)
+    const { [path]: _dropped, ...rest } = this.prefs.edits
+    this.prefs.edits = rest
+    await this.persist()
+    this.changed()
   }
 
   /** Hides a track from the section; the file stays on disk. Adding the file again brings it back. */
   async remove(path: string): Promise<void> {
-    const prefs = await this.loadPrefs()
-    prefs.removed.add(path)
-    await this.config.update({ localRemoved: [...prefs.removed] })
-    this.changed(prefs)
+    this.prefs.removed.add(path)
+    await this.persist()
+    this.changed()
   }
 
   /** Whether the track shows the user's edit rather than its file's tags (synchronous: for the UI). */
@@ -175,13 +216,13 @@ export class LocalLibrary {
    */
   async resolve(paths: string[]): Promise<Map<string, LocalTrack>> {
     if (paths.length === 0) return new Map()
-    const [result, prefs] = await Promise.all([this.bridge.scan(paths), this.loadPrefs()])
-    return new Map(result.tracks.map((t) => [t.path, withEdit(t, prefs.edits[t.path])]))
+    const result = await this.bridge.scan(paths)
+    return new Map(result.tracks.map((t) => [t.path, withEdit(t, this.prefs.edits[t.path])]))
   }
 
   /** The user's edit put on a track found elsewhere (a queue restored from the saved player state). */
   async apply(track: LocalTrack): Promise<LocalTrack> {
-    return withEdit(track, (await this.loadPrefs()).edits[track.path])
+    return withEdit(track, this.prefs.edits[track.path])
   }
 
   onChange(cb: () => void): () => void {
@@ -190,23 +231,45 @@ export class LocalLibrary {
   }
 
   /** `chosen`: the user picked these files now, so the ones removed earlier come back. */
-  private async take(scan: Promise<ScanResult>, chosen: boolean, quiet = false): Promise<void> {
-    const [result, prefs] = await Promise.all([scan, this.loadPrefs()])
+  private async take(scan: Promise<ScanResult>, chosen: boolean, quiet = false, seq = this.openSeq): Promise<void> {
+    const result = await scan
+    if (seq !== this.openSeq) return
     for (const track of result.tracks) {
       this.byPath.set(track.path, track)
     }
-    if (chosen && result.tracks.some((t) => prefs.removed.has(t.path))) {
-      result.tracks.forEach((t) => prefs.removed.delete(t.path))
-      await this.config.update({ localRemoved: [...prefs.removed] })
+    if (chosen && result.tracks.some((t) => this.prefs.removed.has(t.path))) {
+      result.tracks.forEach((t) => this.prefs.removed.delete(t.path))
+      await this.persist()
     }
     const summary = quiet ? null : skippedSummary(result.skipped)
     if (summary) {
       this.notify(summary, 'error')
     }
-    this.changed(prefs)
+    this.changed()
   }
 
-  private changed(prefs: Prefs): void {
+  /** Adds folders or files to the library's list, so they are scanned again when it opens. */
+  private async remember(paths: string[]): Promise<void> {
+    const fresh = paths.filter((p) => !this.prefs.paths.includes(p))
+    if (fresh.length === 0) return
+    this.prefs.paths = [...this.prefs.paths, ...fresh]
+    await this.persist()
+  }
+
+  /** Writes this account's library into the config (other accounts' libraries are kept as they are). */
+  private async persist(): Promise<void> {
+    if (!this.owner) return
+    const stored: LocalLibraryPrefs = {
+      paths: this.prefs.paths,
+      edits: this.prefs.edits,
+      removed: [...this.prefs.removed]
+    }
+    const config = await this.config.get()
+    await this.config.update({ libraries: { ...config.libraries, [this.owner]: stored } })
+  }
+
+  private changed(): void {
+    const prefs = this.prefs
     this.edited = new Set(Object.keys(prefs.edits))
     this.snapshot = [...this.byPath.values()]
       .filter((t) => !prefs.removed.has(t.path))
@@ -214,11 +277,6 @@ export class LocalLibrary {
       .sort((a, b) => a.title.localeCompare(b.title, 'uk'))
     this.shown = new Map(this.snapshot.map((t) => [t.path, t]))
     this.listeners.forEach((cb) => cb())
-  }
-
-  private loadPrefs(): Promise<Prefs> {
-    this.prefs ??= this.config.get().then((c) => ({ edits: { ...c.localEdits }, removed: new Set(c.localRemoved) }))
-    return this.prefs
   }
 }
 

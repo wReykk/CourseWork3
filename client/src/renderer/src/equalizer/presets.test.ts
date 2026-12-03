@@ -7,7 +7,7 @@ import { BUILTIN_PRESETS, PresetStore } from './presets'
 const mine: EqPresetDto = { id: 'm1', name: 'Мій', preampDb: 1, bandGains: Array(10).fill(2), builtIn: false }
 
 function config(cached: EqPresetDto[] = []) {
-  let value: AppConfig = { serverUrl: 'x', theme: 'light', localFolders: [], cachedPresets: cached, localEdits: {}, localRemoved: [] }
+  let value: AppConfig = { serverUrl: 'x', theme: 'light', cachedPresets: cached, libraries: {}, lastLibraryOwner: null }
   return {
     get: vi.fn(async () => value),
     update: vi.fn(async (patch: Partial<AppConfig>) => (value = { ...value, ...patch }))
