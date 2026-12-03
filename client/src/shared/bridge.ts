@@ -5,15 +5,27 @@
 import type { EqPresetDto, PlayerStateDto } from './dto'
 import type { LocalTrackEdit, PlayerCommandId, ScanResult } from './types'
 
+/** One account's "Локальні файли" on this computer. */
+export interface LocalLibraryPrefs {
+  /** Folders and files the user added; rescanned when the library opens. */
+  paths: string[]
+  /** Local tracks renamed inside the app, by file path (the files keep their own tags). */
+  edits: Record<string, LocalTrackEdit>
+  /** Paths removed from the list (the files stay on disk; adding them again brings them back). */
+  removed: string[]
+}
+
+/** The library of a version that kept one library for everybody; the next account to sign in takes it. */
+export const LEGACY_LIBRARY = '__legacy__'
+
 export interface AppConfig {
   serverUrl: string
   theme: 'light' | 'dark'
-  localFolders: string[]
   cachedPresets: EqPresetDto[]
-  /** Local tracks renamed inside the app, by file path (the files keep their own tags). */
-  localEdits: Record<string, LocalTrackEdit>
-  /** Paths removed from "Локальні файли" (the files stay on disk; adding them again brings them back). */
-  localRemoved: string[]
+  /** Local libraries by account id: each account sees only its own local files. */
+  libraries: Record<string, LocalLibraryPrefs>
+  /** The account that signed in last: offline mode opens its library. */
+  lastLibraryOwner: string | null
 }
 
 /** The player state as the server stores it; local items carry `localPath`. */
@@ -38,12 +50,10 @@ export interface StateBridge {
 export interface LocalFilesBridge {
   /** File dialog (several files); the chosen files become playable. */
   pickFiles(): Promise<ScanResult>
-  /** Folder dialog; the folder is remembered in config.localFolders and rescanned on the next start. */
-  pickFolder(): Promise<ScanResult>
-  /** Files or folders dropped onto the window. */
+  /** Folder dialog: the folder's tracks and the folder itself (null when cancelled), for the library to keep. */
+  pickFolder(): Promise<ScanResult & { folder: string | null }>
+  /** Files or folders (dropped onto the window, saved in the library, of a playlist). */
   scan(paths: string[]): Promise<ScanResult>
-  /** Rescans config.localFolders. */
-  rescanSaved(): Promise<ScanResult>
   /** Disk path of a dropped File (Electron hides it from the page). */
   pathForFile(file: File): string
 }
@@ -73,7 +83,6 @@ export const IPC = {
   localPickFiles: 'local:pick-files',
   localPickFolder: 'local:pick-folder',
   localScan: 'local:scan',
-  localRescan: 'local:rescan',
   mediaKey: 'app:media-key',
   saveFile: 'app:save-file',
   beforeQuit: 'app:before-quit',

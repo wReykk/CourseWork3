@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { AppConfig, ConfigBridge, LocalFilesBridge } from '@shared/bridge'
+import { LEGACY_LIBRARY, type AppConfig, type ConfigBridge, type LocalFilesBridge, type LocalLibraryPrefs } from '@shared/bridge'
 import type { LocalTrack, ScanResult } from '@shared/types'
 import { LocalLibrary, findLocal, skippedSummary, sortLocal } from './localLibrary'
 
@@ -17,27 +17,26 @@ function track(path: string): LocalTrack {
   }
 }
 
-function bridge(result: ScanResult): LocalFilesBridge {
+/** Every dialog and scan answers with `result`; the folder dialog picks C:/m. */
+function bridge(result: ScanResult): LocalFilesBridge & { scan: ReturnType<typeof vi.fn> } {
   return {
     pickFiles: vi.fn(async () => result),
-    pickFolder: vi.fn(async () => result),
+    pickFolder: vi.fn(async () => ({ ...result, folder: 'C:/m' })),
     scan: vi.fn(async () => result),
-    rescanSaved: vi.fn(async () => result),
     pathForFile: () => ''
   }
 }
 
-function config(initial: Partial<AppConfig> = {}): ConfigBridge & { saved: AppConfig } {
+function lib(prefs: Partial<LocalLibraryPrefs> = {}): LocalLibraryPrefs {
+  return { paths: [], edits: {}, removed: [], ...prefs }
+}
+
+function config(
+  libraries: Record<string, LocalLibraryPrefs> = {},
+  lastLibraryOwner: string | null = null
+): ConfigBridge & { saved: AppConfig } {
   const fake = {
-    saved: {
-      serverUrl: '',
-      theme: 'light',
-      localFolders: [],
-      cachedPresets: [],
-      localEdits: {},
-      localRemoved: [],
-      ...initial
-    } as AppConfig,
+    saved: { serverUrl: '', theme: 'light', cachedPresets: [], libraries, lastLibraryOwner } as AppConfig,
     get: vi.fn(async () => fake.saved),
     update: vi.fn(async (patch: Partial<AppConfig>) => {
       fake.saved = { ...fake.saved, ...patch }
@@ -47,13 +46,20 @@ function config(initial: Partial<AppConfig> = {}): ConfigBridge & { saved: AppCo
   return fake
 }
 
-const A = 'C:\\m\\a.mp3'
-const B = 'C:\\m\\b.mp3'
+/** A library opened for user u1, as after sign-in. */
+async function opened(b: LocalFilesBridge, cfg = config(), notify = vi.fn()) {
+  const library = new LocalLibrary(b, notify, cfg)
+  await library.open('u1')
+  return library
+}
+
+const A = 'C:/m/a.mp3'
+const B = 'C:/m/b.mp3'
 
 describe('localLibrary', () => {
   it('skipped summary message: damaged audio is named, pictures and text next to the music are not', async () => {
     const notify = vi.fn()
-    const library = new LocalLibrary(
+    const library = await opened(
       bridge({
         tracks: [track('C:/m/ok.mp3')],
         skipped: [
@@ -62,8 +68,8 @@ describe('localLibrary', () => {
           { path: 'C:/m/cover.jpg', reason: 'UNSUPPORTED' }
         ]
       }),
-      notify,
-      config()
+      config(),
+      notify
     )
 
     await library.addFolder()
@@ -74,10 +80,10 @@ describe('localLibrary', () => {
 
   it('only pictures and text skipped: nothing to report', async () => {
     const notify = vi.fn()
-    const library = new LocalLibrary(
+    const library = await opened(
       bridge({ tracks: [], skipped: [{ path: 'C:/m/cover.jpg', reason: 'UNSUPPORTED' }] }),
-      notify,
-      config()
+      config(),
+      notify
     )
 
     await library.addFolder()
@@ -91,15 +97,11 @@ describe('localLibrary', () => {
     expect(skippedSummary(skipped)).toBe('Пропущено 5 файл(ів): a.mp3, b.mp3, c.mp3 та ще 2')
   })
 
-  it('the rescan at start-up is quiet; a rescan the user asked for reports', async () => {
+  it('opening the library at sign-in is quiet; a rescan the user asked for reports', async () => {
     const notify = vi.fn()
-    const library = new LocalLibrary(
-      bridge({ tracks: [], skipped: [{ path: 'C:/m/bad.mp3', reason: 'UNREADABLE' }] }),
-      notify,
-      config()
-    )
-
-    await library.rescan({ quiet: true })
+    const b = bridge({ tracks: [], skipped: [{ path: 'C:/m/bad.mp3', reason: 'UNREADABLE' }] })
+    const library = await opened(b, config({ u1: lib({ paths: ['C:/m'] }) }), notify)
+    expect(b.scan).toHaveBeenCalledWith(['C:/m'])
     expect(notify).not.toHaveBeenCalled()
 
     await library.rescan()
@@ -112,31 +114,80 @@ describe('localLibrary', () => {
   })
 
   it('adds tracks once per path, sorted by title', async () => {
-    const result = { tracks: [track('C:\\m\\b.mp3'), track('C:\\m\\a.mp3')], skipped: [] }
-    const library = new LocalLibrary(bridge(result), vi.fn(), config())
+    const result = { tracks: [track('C:/m/b.mp3'), track('C:/m/a.mp3')], skipped: [] }
+    const library = await opened(bridge(result))
     const changed = vi.fn()
     library.onChange(changed)
 
     await library.addFiles()
-    await library.dropPaths(['C:\\m'])
+    await library.dropPaths(['C:/m'])
 
-    expect(library.tracks.map((t) => t.path)).toEqual(['C:\\m\\a.mp3', 'C:\\m\\b.mp3'])
+    expect(library.tracks.map((t) => t.path)).toEqual(['C:/m/a.mp3', 'C:/m/b.mp3'])
     expect(changed).toHaveBeenCalledTimes(2)
   })
 
   it('nothing dropped → no scan', async () => {
     const b = bridge({ tracks: [], skipped: [] })
-    const library = new LocalLibrary(b, vi.fn(), config())
+    const library = await opened(b)
 
     await library.dropPaths([])
 
     expect(b.scan).not.toHaveBeenCalled()
   })
 
+  describe('each account has its own library', () => {
+    it('a folder added by one account is remembered for it and not shown to another', async () => {
+      const cfg = config()
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }), cfg)
+      await library.addFolder()
+      expect(cfg.saved.libraries['u1']?.paths).toEqual(['C:/m'])
+
+      await library.open('u2')
+
+      expect(library.tracks).toEqual([])
+      expect(cfg.saved.libraries['u2']).toBeUndefined()
+    })
+
+    it('files added one by one are remembered too and come back at the next sign-in', async () => {
+      const cfg = config()
+      const b = bridge({ tracks: [track(A)], skipped: [] })
+      const library = await opened(b, cfg)
+      await library.addFiles()
+
+      const again = new LocalLibrary(b, vi.fn(), cfg)
+      await again.open('u1')
+
+      expect(cfg.saved.libraries['u1']?.paths).toEqual([A])
+      expect(again.tracks.map((t) => t.path)).toEqual([A])
+    })
+
+    it('signed out: the list is empty; offline: the library of the account that signed in last', async () => {
+      const cfg = config({ u1: lib({ paths: ['C:/m'] }) })
+      const b = bridge({ tracks: [track(A)], skipped: [] })
+      const library = await opened(b, cfg)
+      expect(cfg.saved.lastLibraryOwner).toBe('u1')
+
+      await library.open(null)
+      expect(library.tracks).toEqual([])
+
+      await library.openLast()
+      expect(library.tracks.map((t) => t.path)).toEqual([A])
+    })
+
+    it('a library saved before accounts were separated goes to the first account that signs in', async () => {
+      const cfg = config({ [LEGACY_LIBRARY]: lib({ paths: ['C:/m'] }) })
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }), cfg)
+
+      expect(library.tracks.map((t) => t.path)).toEqual([A])
+      expect(cfg.saved.libraries['u1']?.paths).toEqual(['C:/m'])
+      expect(cfg.saved.libraries[LEGACY_LIBRARY]).toBeUndefined()
+    })
+  })
+
   describe('editing and removing (only inside the app, files stay untouched)', () => {
     it('an edit changes title, artist and album, is saved and survives a rescan', async () => {
       const cfg = config()
-      const library = new LocalLibrary(bridge({ tracks: [track(A)], skipped: [] }), vi.fn(), cfg)
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }), cfg)
       await library.addFiles()
 
       await library.edit(A, { title: ' Нова назва ', artist: 'Гурт', album: 'Альбом' })
@@ -144,14 +195,16 @@ describe('localLibrary', () => {
 
       expect(library.tracks[0]).toMatchObject({ path: A, title: 'Нова назва', artist: 'Гурт', album: 'Альбом' })
       expect(library.isEdited(A)).toBe(true)
-      expect(cfg.saved.localEdits[A]).toEqual({ title: 'Нова назва', artist: 'Гурт', album: 'Альбом' })
+      expect(cfg.saved.libraries['u1']?.edits[A]).toEqual({ title: 'Нова назва', artist: 'Гурт', album: 'Альбом' })
     })
 
     it('edits saved earlier apply to scanned tracks; an empty album becomes null', async () => {
-      const cfg = config({ localEdits: { [A]: { title: 'З конфігу', artist: '', album: null } } })
-      const library = new LocalLibrary(bridge({ tracks: [track(A)], skipped: [] }), vi.fn(), cfg)
+      const cfg = config({
+        u1: lib({ paths: [A], edits: { [A]: { title: 'З конфігу', artist: '', album: null } } })
+      })
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }), cfg)
+      expect(library.tracks[0]?.title).toBe('З конфігу')
 
-      await library.rescan()
       await library.edit(A, { title: 'Ще', artist: 'X', album: '  ' })
 
       expect(library.tracks[0]).toMatchObject({ title: 'Ще', artist: 'X', album: null })
@@ -159,7 +212,7 @@ describe('localLibrary', () => {
 
     it('reset brings back the tags from the file', async () => {
       const cfg = config()
-      const library = new LocalLibrary(bridge({ tracks: [track(A)], skipped: [] }), vi.fn(), cfg)
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }), cfg)
       await library.addFiles()
       await library.edit(A, { title: 'Інша', artist: 'B', album: null })
 
@@ -167,11 +220,11 @@ describe('localLibrary', () => {
 
       expect(library.tracks[0]).toEqual(track(A))
       expect(library.isEdited(A)).toBe(false)
-      expect(cfg.saved.localEdits).toEqual({})
+      expect(cfg.saved.libraries['u1']?.edits).toEqual({})
     })
 
     it('an empty title is refused', async () => {
-      const library = new LocalLibrary(bridge({ tracks: [track(A)], skipped: [] }), vi.fn(), config())
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }))
       await library.addFiles()
 
       await expect(library.edit(A, { title: '  ', artist: '', album: null })).rejects.toThrow()
@@ -180,30 +233,29 @@ describe('localLibrary', () => {
 
     it('a removed track leaves the list, stays hidden after a rescan of saved folders', async () => {
       const cfg = config()
-      const library = new LocalLibrary(bridge({ tracks: [track(A), track(B)], skipped: [] }), vi.fn(), cfg)
+      const library = await opened(bridge({ tracks: [track(A), track(B)], skipped: [] }), cfg)
       await library.addFolder()
 
       await library.remove(A)
       await library.rescan()
 
       expect(library.tracks.map((t) => t.path)).toEqual([B])
-      expect(cfg.saved.localRemoved).toEqual([A])
+      expect(cfg.saved.libraries['u1']?.removed).toEqual([A])
     })
 
     it('adding the file again on purpose brings it back', async () => {
-      const cfg = config({ localRemoved: [A] })
-      const library = new LocalLibrary(bridge({ tracks: [track(A)], skipped: [] }), vi.fn(), cfg)
-      await library.rescan()
+      const cfg = config({ u1: lib({ paths: ['C:/m'], removed: [A] }) })
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }), cfg)
       expect(library.tracks).toEqual([])
 
       await library.addFiles()
 
       expect(library.tracks.map((t) => t.path)).toEqual([A])
-      expect(cfg.saved.localRemoved).toEqual([])
+      expect(cfg.saved.libraries['u1']?.removed).toEqual([])
     })
 
     it('find gives the track as the list shows it (with the edit), or undefined', async () => {
-      const library = new LocalLibrary(bridge({ tracks: [track(A)], skipped: [] }), vi.fn(), config())
+      const library = await opened(bridge({ tracks: [track(A)], skipped: [] }))
       await library.addFiles()
       await library.edit(A, { title: 'Нова', artist: 'R', album: null })
 
@@ -212,10 +264,9 @@ describe('localLibrary', () => {
     })
 
     it('apply puts the edit on a track found elsewhere (a restored queue)', async () => {
-      const library = new LocalLibrary(
+      const library = await opened(
         bridge({ tracks: [], skipped: [] }),
-        vi.fn(),
-        config({ localEdits: { [A]: { title: 'T', artist: 'R', album: null } } })
+        config({ u1: lib({ edits: { [A]: { title: 'T', artist: 'R', album: null } } }) })
       )
 
       await expect(library.apply(track(A))).resolves.toMatchObject({ title: 'T', artist: 'R' })
@@ -247,7 +298,10 @@ describe('localLibrary', () => {
 
   it('resolve: files of a playlist found on this computer (with the user edit), the rest are missing', async () => {
     const b = bridge({ tracks: [track('C:/m/a.mp3')], skipped: [{ path: 'C:/m/gone.mp3', reason: 'UNREADABLE' }] })
-    const library = new LocalLibrary(b, vi.fn(), config({ localEdits: { 'C:/m/a.mp3': { title: 'Нова', artist: 'R', album: null } } }))
+    const library = await opened(
+      b,
+      config({ u1: lib({ edits: { 'C:/m/a.mp3': { title: 'Нова', artist: 'R', album: null } } }) })
+    )
 
     const found = await library.resolve(['C:/m/a.mp3', 'C:/m/gone.mp3'])
 

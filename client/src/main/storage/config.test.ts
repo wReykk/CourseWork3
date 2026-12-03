@@ -2,6 +2,7 @@ import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { LEGACY_LIBRARY } from '@shared/bridge'
 import { DEFAULT_CONFIG, readConfig, updateConfig } from './config'
 
 let dir: string
@@ -16,10 +17,9 @@ describe('config', () => {
     expect(DEFAULT_CONFIG).toEqual({
       serverUrl: 'http://localhost:8080',
       theme: 'light',
-      localFolders: [],
       cachedPresets: [],
-      localEdits: {},
-      localRemoved: []
+      libraries: {},
+      lastLibraryOwner: null
     })
   })
 
@@ -42,22 +42,56 @@ describe('config', () => {
 
     await expect(readConfig(dir)).resolves.toEqual(DEFAULT_CONFIG)
   })
-  it('local edits and removed paths are kept, broken entries dropped', async () => {
+  it('local libraries are kept per account, broken entries dropped', async () => {
     await writeFile(
       join(dir, 'config.json'),
       JSON.stringify({
-        localEdits: {
-          'C:\\m\\a.mp3': { title: 'Нова назва', artist: 'Гурт', album: null },
-          'C:\\m\\b.mp3': { title: 5 },
-          'C:\\m\\c.mp3': 'oops'
+        libraries: {
+          u1: {
+            paths: ['C:\\m', 3],
+            edits: {
+              'C:\\m\\a.mp3': { title: 'Нова назва', artist: 'Гурт', album: null },
+              'C:\\m\\b.mp3': { title: 5 },
+              'C:\\m\\c.mp3': 'oops'
+            },
+            removed: ['C:\\m\\d.mp3', 7]
+          },
+          broken: 'oops'
         },
-        localRemoved: ['C:\\m\\d.mp3', 7]
+        lastLibraryOwner: 'u1'
       })
     )
 
     const config = await readConfig(dir)
 
-    expect(config.localEdits).toEqual({ 'C:\\m\\a.mp3': { title: 'Нова назва', artist: 'Гурт', album: null } })
-    expect(config.localRemoved).toEqual(['C:\\m\\d.mp3'])
+    expect(config.libraries).toEqual({
+      u1: {
+        paths: ['C:\\m'],
+        edits: { 'C:\\m\\a.mp3': { title: 'Нова назва', artist: 'Гурт', album: null } },
+        removed: ['C:\\m\\d.mp3']
+      }
+    })
+    expect(config.lastLibraryOwner).toBe('u1')
+  })
+
+  it('the shared library of an older version becomes the legacy library (the next account to sign in takes it)', async () => {
+    await writeFile(
+      join(dir, 'config.json'),
+      JSON.stringify({
+        localFolders: ['C:\\m'],
+        localEdits: { 'C:\\m\\a.mp3': { title: 'T', artist: 'A', album: null } },
+        localRemoved: ['C:\\m\\d.mp3']
+      })
+    )
+
+    const config = await readConfig(dir)
+
+    expect(config.libraries).toEqual({
+      [LEGACY_LIBRARY]: {
+        paths: ['C:\\m'],
+        edits: { 'C:\\m\\a.mp3': { title: 'T', artist: 'A', album: null } },
+        removed: ['C:\\m\\d.mp3']
+      }
+    })
   })
 })

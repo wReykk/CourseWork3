@@ -12,7 +12,7 @@ import { LocalTrackDialog } from './LocalTrackDialog'
 const fileTrack = localItem('Пісня').track as LocalTrack
 
 async function setup() {
-  let saved = { localEdits: {}, localRemoved: [] } as unknown as AppConfig
+  let saved = { libraries: {}, lastLibraryOwner: null } as unknown as AppConfig
   const config = {
     get: async () => saved,
     update: async (patch: Partial<AppConfig>) => (saved = { ...saved, ...patch })
@@ -20,9 +20,8 @@ async function setup() {
   const library = new LocalLibrary(
     {
       pickFiles: async () => ({ tracks: [fileTrack], skipped: [] }),
-      pickFolder: async () => ({ tracks: [], skipped: [] }),
+      pickFolder: async () => ({ tracks: [], skipped: [], folder: null }),
       scan: async () => ({ tracks: [], skipped: [] }),
-      rescanSaved: async () => ({ tracks: [], skipped: [] }),
       pathForFile: () => ''
     },
     vi.fn(),

@@ -57,19 +57,14 @@ export function registerIpc(dir: string, allow: AllowList): void {
     const picked = window ? await dialog.showOpenDialog(window, options) : await dialog.showOpenDialog(options)
     const folder = picked.filePaths[0]
     if (picked.canceled || !folder) {
-      return { tracks: [], skipped: [] }
+      return { tracks: [], skipped: [], folder: null }
     }
-    const config = await readConfig(dir)
-    if (!config.localFolders.includes(folder)) {
-      await updateConfig(dir, { localFolders: [...config.localFolders, folder] })
-    }
-    return scan([folder])
+    return { ...(await scan([folder])), folder }
   })
 
   ipcMain.handle(IPC.localScan, (_e, paths: unknown) =>
     scan(Array.isArray(paths) ? paths.filter((p): p is string => typeof p === 'string') : [])
   )
-  ipcMain.handle(IPC.localRescan, async () => scan((await readConfig(dir)).localFolders))
 }
 
 const QUIT_WAIT_MS = 2000

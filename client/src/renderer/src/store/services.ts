@@ -159,7 +159,15 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
           appStore.getState().setServerDown(e instanceof ApiError && e.code === 'NETWORK')
           appStore.getState().setMode('auth')
         }
-        await local.rescan({ quiet: true }).catch(() => undefined)
+        // Each account has its own local library: signed in → that account's, offline → the last account's.
+        const openLibrary = (state: AppState) =>
+          void (state.mode === 'offline' ? local.openLast() : local.open(state.user?.id ?? null)).catch(() => undefined)
+        appStore.subscribe((state, prev) => {
+          if (state.user?.id !== prev.user?.id || (state.mode === 'offline') !== (prev.mode === 'offline')) {
+            openLibrary(state)
+          }
+        })
+        openLibrary(appStore.getState())
         await restorePlayer().catch(() => undefined)
         sync.start()
         bridge.onBeforeQuit(() => sync.flush())

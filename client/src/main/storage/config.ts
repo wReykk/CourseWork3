@@ -1,15 +1,14 @@
 import { join } from 'node:path'
-import type { AppConfig } from '@shared/bridge'
+import { LEGACY_LIBRARY, type AppConfig, type LocalLibraryPrefs } from '@shared/bridge'
 import type { LocalTrackEdit } from '@shared/types'
 import { readJson, writeAtomic } from './files'
 
 export const DEFAULT_CONFIG: AppConfig = Object.freeze({
   serverUrl: 'http://localhost:8080',
   theme: 'light',
-  localFolders: [],
   cachedPresets: [],
-  localEdits: {},
-  localRemoved: []
+  libraries: {},
+  lastLibraryOwner: null
 }) as AppConfig
 
 const FILE = 'config.json'
@@ -21,13 +20,35 @@ export async function readConfig(dir: string): Promise<AppConfig> {
   return {
     serverUrl: typeof stored['serverUrl'] === 'string' ? stored['serverUrl'] : DEFAULT_CONFIG.serverUrl,
     theme: stored['theme'] === 'dark' || stored['theme'] === 'light' ? stored['theme'] : DEFAULT_CONFIG.theme,
-    localFolders: stringArray(stored['localFolders']),
     cachedPresets: Array.isArray(stored['cachedPresets'])
       ? (stored['cachedPresets'] as AppConfig['cachedPresets'])
       : [],
-    localEdits: localEdits(stored['localEdits']),
-    localRemoved: stringArray(stored['localRemoved'])
+    libraries: libraries(stored),
+    lastLibraryOwner: typeof stored['lastLibraryOwner'] === 'string' ? stored['lastLibraryOwner'] : null
   }
+}
+
+/** Per-account libraries; the single shared library of an older version becomes the legacy library. */
+function libraries(stored: Record<string, unknown>): Record<string, LocalLibraryPrefs> {
+  const raw = stored['libraries']
+  const result: Record<string, LocalLibraryPrefs> = {}
+  if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [owner, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        const v = value as Record<string, unknown>
+        result[owner] = { paths: stringArray(v['paths']), edits: localEdits(v['edits']), removed: stringArray(v['removed']) }
+      }
+    }
+  }
+  const legacy = ['localFolders', 'localEdits', 'localRemoved'].some((key) => key in stored)
+  if (legacy && Object.keys(result).length === 0) {
+    result[LEGACY_LIBRARY] = {
+      paths: stringArray(stored['localFolders']),
+      edits: localEdits(stored['localEdits']),
+      removed: stringArray(stored['localRemoved'])
+    }
+  }
+  return result
 }
 
 export async function updateConfig(dir: string, patch: Partial<AppConfig>): Promise<AppConfig> {

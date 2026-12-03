@@ -21,7 +21,6 @@ const bridge: ResonanceBridge = {
     pickFiles: () => ipcRenderer.invoke(IPC.localPickFiles),
     pickFolder: () => ipcRenderer.invoke(IPC.localPickFolder),
     scan: (paths) => ipcRenderer.invoke(IPC.localScan, paths),
-    rescanSaved: () => ipcRenderer.invoke(IPC.localRescan),
     pathForFile: (file) => webUtils.getPathForFile(file)
   },
   saveFile: (options) => ipcRenderer.invoke(IPC.saveFile, options),
