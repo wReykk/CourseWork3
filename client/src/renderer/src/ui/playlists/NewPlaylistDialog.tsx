@@ -1,13 +1,28 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useServices } from '@renderer/store/services'
 import { uk } from '../strings'
 
-/** "Новий плейлист": the title may stay empty — the server then names it «Мій плейлист №N». */
+/**
+ * "Новий плейлист": the title may stay empty — the server then names it «Мій плейлист №N». The same dialog
+ * creates a playlist from an M3U file (ФВ-22).
+ */
 export function NewPlaylistDialog({ onClose }: { onClose(): void }) {
   const { playlists, store } = useServices()
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [busy, setBusy] = useState(false)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  async function importFile(file: File | undefined) {
+    if (!file) return
+    setBusy(true)
+    const created = await playlists.importM3u(file)
+    setBusy(false)
+    if (created) {
+      onClose()
+      store.getState().navigate({ name: 'playlist', id: created.id })
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -41,6 +56,23 @@ export function NewPlaylistDialog({ onClose }: { onClose(): void }) {
             <span>{uk.playlists.description}</span>
             <textarea rows={3} maxLength={1000} value={description} onChange={(e) => setDescription(e.target.value)} />
           </label>
+          <p className="hint">
+            {uk.playlists.importHint}{' '}
+            <button className="link-button" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
+              {uk.playlists.importFromFile}
+            </button>
+          </p>
+          <input
+            ref={fileInput}
+            data-testid="m3u-input"
+            type="file"
+            accept=".m3u,.m3u8,audio/x-mpegurl"
+            hidden
+            onChange={(e) => {
+              void importFile(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
           <div className="dialog__actions">
             <button className="button" type="button" onClick={onClose}>
               {uk.playlists.cancel}
