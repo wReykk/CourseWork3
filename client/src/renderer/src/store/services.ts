@@ -82,14 +82,15 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
   const notifyError = (message: string) => store?.getState().notify(message, 'error')
   const editor = new PlaylistEditor(api.playlists, notifyError)
   const playlists = new PlaylistLibrary(api.playlists, editor, (message, kind) => store?.getState().notify(message, kind))
-  const local = new LocalLibrary(bridge.local, (message, kind) => store?.getState().notify(message, kind))
+  const notify = (message: string, kind?: 'info' | 'error') => store?.getState().notify(message, kind)
+  const local = new LocalLibrary(bridge.local, notify, bridge.config)
 
   const resolveQueueItem = async (dto: QueueItemDto): Promise<PlayableItem | null> => {
     if (dto.kind === 'LOCAL') {
       if (!dto.localPath) return null
       const scanned = await bridge.local.scan([dto.localPath])
       const track = scanned.tracks[0]
-      return track ? { kind: 'LOCAL', track } : null
+      return track ? { kind: 'LOCAL', track: await local.apply(track) } : null
     }
     if (!dto.trackId || !session.user) return null
     try {

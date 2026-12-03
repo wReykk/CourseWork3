@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react'
 import { ApiError } from '@renderer/api/errors'
 import { itemArtist, type PlayableItem } from '@renderer/audio/types'
 import { useServices } from '@renderer/store/services'
+import type { LocalTrack } from '@shared/types'
 import { formatDuration } from '../common/format'
 import { uk } from '../strings'
 import { TrackContextMenu, type PlaylistTarget } from './TrackContextMenu'
@@ -19,6 +20,9 @@ export interface TrackListProps {
   rowProps?: (index: number) => React.HTMLAttributes<HTMLDivElement> & { 'data-selected'?: boolean }
   /** The key of the playing entry's item, to mark the row. */
   playingTrackId?: string | null
+  /** Context menu of local files: "Редагувати відомості" and "Прибрати з бібліотеки". */
+  onEditLocal?(track: LocalTrack): void
+  onRemoveLocal?(track: LocalTrack): void
 }
 
 /** A table of tracks: №, title with artists, album, format, duration, like. */
@@ -29,7 +33,9 @@ export function TrackList({
   onAddToPlaylist,
   trailing,
   rowProps,
-  playingTrackId
+  playingTrackId,
+  onEditLocal,
+  onRemoveLocal
 }: TrackListProps) {
   const services = useServices()
   const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null)
@@ -145,7 +151,9 @@ export function TrackList({
             playlistTargets,
             addToPlaylist: onAddToPlaylist
               ? (playlistId) => menuItem.kind === 'CATALOG' && onAddToPlaylist(playlistId, [menuItem.track.id])
-              : undefined
+              : undefined,
+            editLocal: menuItem.kind === 'LOCAL' && onEditLocal ? () => onEditLocal(menuItem.track) : undefined,
+            removeLocal: menuItem.kind === 'LOCAL' && onRemoveLocal ? () => onRemoveLocal(menuItem.track) : undefined
           }}
         />
       )}

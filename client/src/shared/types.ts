@@ -15,6 +15,13 @@ export interface LocalTrack {
   sampleRateHz: number | null
 }
 
+/** What the user changed of a local track inside Resonance; the file itself is never rewritten. */
+export interface LocalTrackEdit {
+  title: string
+  artist: string
+  album: string | null
+}
+
 export interface SkippedFile {
   path: string
   /** UNSUPPORTED: not audio of a known format; UNREADABLE: could not be read or decoded. */
