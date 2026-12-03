@@ -38,6 +38,11 @@ export class PlaybackQueue {
     return this.queued
   }
 
+  /** What follows from the list, in the order it will play (the shuffled order too). */
+  upcoming(): QueueEntry[] {
+    return (this.iterator?.upcoming() ?? []).flatMap((i) => this.entries[i] ?? [])
+  }
+
   get shuffleOn(): boolean {
     return this.shuffle
   }

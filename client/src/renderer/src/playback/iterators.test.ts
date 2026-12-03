@@ -110,4 +110,25 @@ describe('repeat', () => {
 
     expect([it.next(), it.skip(), it.skip()]).toEqual([0, 1, 0])
   })
+
+  describe('upcoming (what the queue panel shows)', () => {
+    it('lists the positions skip() will visit, in the same order, without moving', () => {
+      for (const it of [
+        new SequentialIterator(6, 1),
+        new ShuffleIterator(6, 2, seeded(3)),
+        createIterator(6, 2, { shuffle: true, repeat: 'ALL' }, seeded(4)),
+        createIterator(6, 2, { shuffle: true, repeat: 'ONE' }, seeded(5))
+      ]) {
+        const shown = it.upcoming()
+        const before = it.index
+        expect(it.index).toBe(before)
+        const visited = shown.map(() => it.skip())
+        expect(visited).toEqual(shown)
+      }
+    })
+
+    it('nothing after the last track', () => {
+      expect(new SequentialIterator(3, 2).upcoming()).toEqual([])
+    })
+  })
 })

@@ -12,8 +12,7 @@ export function QueuePanel({ onClose }: { onClose(): void }) {
     () => player.state
   )
   const queue = player.queue
-  const index = state.current ? queue.list.indexOf(state.current) : -1
-  const fromList = state.shuffle ? [] : queue.list.slice(index + 1)
+  const fromList = queue.upcoming()
 
   return (
     <aside className="drawer" aria-label={uk.player.queue}>
@@ -25,7 +24,7 @@ export function QueuePanel({ onClose }: { onClose(): void }) {
       </header>
       <Section title={uk.player.nowPlaying} entries={state.current ? [state.current] : []} />
       <Section title={uk.player.upNext} entries={[...queue.upNext]} />
-      {!state.shuffle && <Section title={uk.player.fromList} entries={fromList} />}
+      <Section title={uk.player.fromList} entries={fromList} />
     </aside>
   )
 }
