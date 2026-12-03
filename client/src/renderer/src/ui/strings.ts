@@ -56,6 +56,7 @@ export const uk = {
     format: 'Формат',
     duration: 'Тривалість',
     play: 'Відтворити',
+    playTrack: (title: string) => `Відтворити «${title}»`,
     playNext: 'Відтворити наступним',
     addToQueue: 'Додати в чергу',
     addToPlaylist: 'Додати до плейлиста',

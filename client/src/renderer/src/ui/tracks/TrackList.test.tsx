@@ -8,10 +8,16 @@ import { uk } from '../strings'
 import { TRACKS_DRAG_TYPE } from './dragTracks'
 import { TrackList } from './TrackList'
 
-function renderList(items = [catalogItem('a'), catalogItem('b'), localItem('Локальна')], extra: object = {}) {
+function renderList(
+  items = [catalogItem('a'), catalogItem('b'), localItem('Локальна')],
+  extra: object = {},
+  playing = false
+) {
   const queue = new PlaybackQueue()
+  const player = { state: { playing }, onChange: () => () => {}, playPause: vi.fn(async () => {}) }
   const services = {
     queue,
+    player,
     api: { me: { like: vi.fn(async () => {}), unlike: vi.fn(async () => {}) } },
     store: { getState: () => ({ notify: vi.fn(), navigate: vi.fn() }) }
   } as unknown as Services
@@ -21,7 +27,7 @@ function renderList(items = [catalogItem('a'), catalogItem('b'), localItem('Ло
       <TrackList items={items} onPlay={onPlay} {...extra} />
     </ServicesContext.Provider>
   )
-  return { onPlay, queue, services }
+  return { onPlay, queue, services, player }
 }
 
 describe('TrackList', () => {
@@ -146,5 +152,32 @@ describe('TrackList', () => {
     expect(row).toHaveAttribute('draggable', 'true')
     expect(JSON.parse(data[TRACKS_DRAG_TYPE]!)).toEqual(['b'])
     expect(screen.getByText('Локальна').closest('[role="row"]')).not.toHaveAttribute('draggable', 'true')
+  })
+
+  it('one click on the play button of a row plays the list from it', async () => {
+    const { onPlay } = renderList()
+
+    await userEvent.click(screen.getByRole('button', { name: uk.tracks.playTrack('Трек b') }))
+
+    expect(onPlay).toHaveBeenCalledTimes(1)
+    expect(onPlay).toHaveBeenCalledWith(1)
+  })
+
+  it('on the playing row the button pauses and resumes instead of restarting', async () => {
+    const { onPlay, player } = renderList(undefined, { playingTrackId: 'a' }, true)
+
+    await userEvent.click(screen.getByRole('button', { name: uk.player.pause }))
+
+    expect(player.playPause).toHaveBeenCalledTimes(1)
+    expect(onPlay).not.toHaveBeenCalled()
+  })
+
+  it('the play button does not select the row it sits in', async () => {
+    const onClick = vi.fn()
+    renderList(undefined, { rowProps: () => ({ onClick }) })
+
+    await userEvent.click(screen.getByRole('button', { name: uk.tracks.playTrack('Трек a') }))
+
+    expect(onClick).not.toHaveBeenCalled()
   })
 })
