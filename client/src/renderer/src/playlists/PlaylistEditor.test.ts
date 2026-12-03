@@ -12,7 +12,7 @@ async function open(trackIds = ['a', 'b', 'c']) {
   return { server, notify, editor }
 }
 
-const ids = (editor: PlaylistEditor) => editor.playlist?.items.map((i) => i.track.id)
+const ids = (editor: PlaylistEditor) => editor.playlist?.items.map((i) => i.track?.id)
 
 describe('PlaylistEditor', () => {
   it('series of edits with undo/redo matches server', async () => {

@@ -58,4 +58,17 @@ describe('PlaylistLibrary.addTracks', () => {
     expect(confirm).toHaveBeenCalledTimes(1)
     expect(server.trackIds).toEqual(['a'])
   })
+
+  it('a local file can be added; the same file again asks first', async () => {
+    const { server, library, confirm } = setup([], false)
+    await library.refresh()
+    const song = { path: 'C:/m/song.mp3', title: 'Song', artist: 'A', durationSec: 100, format: 'MP3' as const }
+
+    await library.addTracks('p1', [{ local: song }])
+    expect(server.trackIds).toEqual(['local:C:/m/song.mp3'])
+
+    await library.addTracks('p1', [{ local: song }])
+    expect(confirm).toHaveBeenCalledWith(uk.playlists.confirmDuplicate('Song', 'Ранок'))
+    expect(server.trackIds).toEqual(['local:C:/m/song.mp3'])
+  })
 })

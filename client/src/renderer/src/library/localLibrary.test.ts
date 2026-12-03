@@ -244,4 +244,16 @@ describe('localLibrary', () => {
       expect(songs.map((t) => t.title)).toEqual(['Apple', 'Seashore', 'Club classics'])
     })
   })
+
+  it('resolve: files of a playlist found on this computer (with the user edit), the rest are missing', async () => {
+    const b = bridge({ tracks: [track('C:/m/a.mp3')], skipped: [{ path: 'C:/m/gone.mp3', reason: 'UNREADABLE' }] })
+    const library = new LocalLibrary(b, vi.fn(), config({ localEdits: { 'C:/m/a.mp3': { title: 'Нова', artist: 'R', album: null } } }))
+
+    const found = await library.resolve(['C:/m/a.mp3', 'C:/m/gone.mp3'])
+
+    expect(b.scan).toHaveBeenCalledWith(['C:/m/a.mp3', 'C:/m/gone.mp3'])
+    expect(found.get('C:/m/a.mp3')?.title).toBe('Нова')
+    expect(found.has('C:/m/gone.mp3')).toBe(false)
+    expect(library.tracks).toEqual([])
+  })
 })

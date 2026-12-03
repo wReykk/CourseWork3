@@ -1,9 +1,11 @@
 import type { PlaylistDto } from '@renderer/api/types'
+import { sourceKey, sourceOf, type ItemSource } from './itemSource'
 
 interface Saved {
   title: string
   description: string | null
-  trackIds: string[]
+  /** Catalog tracks and local files, in order. */
+  sources: ItemSource[]
 }
 
 /**
@@ -17,7 +19,7 @@ export class PlaylistMemento {
     return new PlaylistMemento({
       title: playlist.title,
       description: playlist.description,
-      trackIds: playlist.items.map((i) => i.track.id)
+      sources: playlist.items.map(sourceOf)
     })
   }
 
@@ -28,12 +30,12 @@ export class PlaylistMemento {
 
   /** True when `playlist` looks exactly like the saved state. */
   matches(playlist: PlaylistDto): boolean {
-    const ids = playlist.items.map((i) => i.track.id)
+    const keys = playlist.items.map((i) => sourceKey(sourceOf(i)))
     return (
       playlist.title === this.saved.title &&
       playlist.description === this.saved.description &&
-      ids.length === this.saved.trackIds.length &&
-      ids.every((id, i) => id === this.saved.trackIds[i])
+      keys.length === this.saved.sources.length &&
+      keys.every((key, i) => key === sourceKey(this.saved.sources[i]!))
     )
   }
 }

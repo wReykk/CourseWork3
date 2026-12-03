@@ -25,8 +25,8 @@ export interface TrackMenuActions {
 }
 
 /**
- * Right-click menu of a track row. Catalog-only actions (playlists, likes) are absent for local files; editing
- * and removing from the library exist only for local files.
+ * Right-click menu of a track row. Likes are for catalog tracks only; editing and removing from the library
+ * exist only for local files. Both kinds can be added to a playlist.
  */
 export function TrackContextMenu({
   item,
@@ -81,7 +81,7 @@ export function TrackContextMenu({
       <MenuItem label={uk.tracks.play} onClick={run(actions.play)} />
       <MenuItem label={uk.tracks.playNext} onClick={run(actions.playNext)} />
       <MenuItem label={uk.tracks.addToQueue} onClick={run(actions.addToQueue)} />
-      {catalog && actions.playlistTargets && actions.addToPlaylist && (
+      {actions.playlistTargets && actions.addToPlaylist && (
         <>
           <MenuItem label={uk.tracks.addToPlaylist} onClick={() => setSubmenu((v) => !v)} expanded={submenu} />
           {submenu && (

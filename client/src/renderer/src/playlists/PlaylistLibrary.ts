@@ -4,6 +4,7 @@ import type { PlaylistDto, PlaylistSummaryDto } from '@renderer/api/types'
 import { uk } from '@renderer/ui/strings'
 import type { PlaylistEditor } from './PlaylistEditor'
 import { AddTracksCommand } from './commands'
+import { addOperation, itemTitle, sourceKey, sourceOf, toSource, type ItemSource } from './itemSource'
 
 /**
  * The user's playlists as the sidebar shows them, plus actions that do not need the editor: create, delete,
@@ -77,22 +78,24 @@ export class PlaylistLibrary {
    * "Додати до плейлиста": through the editor (undoable) when that playlist is open, otherwise straight to
    * the server with its current version. A track already in the playlist is added only if the user agrees.
    */
-  async addTracks(playlistId: string, trackIds: string[]): Promise<void> {
+  async addTracks(playlistId: string, items: (ItemSource | string)[]): Promise<void> {
+    const sources = items.map(toSource)
     try {
       const open = this.editor.playlist?.id === playlistId ? this.editor.playlist : null
       const current = open ?? (await this.api.get(playlistId))
-      const repeated = current.items.filter((i) => trackIds.includes(i.track.id)).map((i) => i.track.title)
+      const adding = new Set(sources.map(sourceKey))
+      const repeated = current.items.filter((i) => adding.has(sourceKey(sourceOf(i)))).map(itemTitle)
       if (repeated.length > 0) {
         const names = [...new Set(repeated)].join('», «')
         if (!this.confirm(uk.playlists.confirmDuplicate(names, current.title))) return
       }
       if (open) {
-        if (!(await this.editor.run(new AddTracksCommand(trackIds, null)))) return
+        if (!(await this.editor.run(new AddTracksCommand(sources, null)))) return
       } else {
         await this.api.applyOperations(
           playlistId,
           current.version,
-          trackIds.map((trackId) => ({ type: 'ADD', trackId }))
+          sources.map((s) => addOperation(s))
         )
       }
       const title = this.list.find((p) => p.id === playlistId)?.title ?? ''

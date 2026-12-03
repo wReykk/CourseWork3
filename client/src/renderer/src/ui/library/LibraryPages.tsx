@@ -67,7 +67,7 @@ export function HistoryPage({ playlistProps }: { playlistProps?: PlaylistProps }
  * Files from this computer (ФВ-10): dialogs, drag and drop, saved folders. Works offline. A track can be renamed
  * or removed from this list; both stay inside the app, the files on disk are not touched.
  */
-export function LocalFilesPage() {
+export function LocalFilesPage({ playlistProps }: { playlistProps?: PlaylistProps }) {
   const { local, bridge, store } = useServices()
   const { play, playingId } = usePlayback()
   const tracks = useModel(
@@ -155,6 +155,7 @@ export function LocalFilesPage() {
           items={items}
           onPlay={(i) => play(items, i)}
           playingTrackId={playingId}
+          {...playlistProps}
           onEditLocal={setEditing}
           onRemoveLocal={(track) => void remove(track)}
         />

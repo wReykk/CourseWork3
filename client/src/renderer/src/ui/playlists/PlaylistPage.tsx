@@ -1,19 +1,32 @@
 import { useEffect, useRef, useState, type DragEvent, type MouseEvent } from 'react'
+import type { PlaylistItemDto } from '@renderer/api/types'
 import type { PlayableItem } from '@renderer/audio/types'
+import { sourceOf } from '@renderer/playlists/itemSource'
+import type { LocalTrack } from '@shared/types'
 import { MoveTrackCommand, RemoveTracksCommand, RenamePlaylistCommand } from '@renderer/playlists/commands'
 import { useServices } from '@renderer/store/services'
 import { formatDuration } from '../common/format'
+import { useLoad } from '../common/hooks'
 import { uk } from '../strings'
 import { setDraggedTracks } from '../tracks/dragTracks'
 import { TrackList } from '../tracks/TrackList'
-import { catalogItems, usePlayback } from '../tracks/usePlayback'
+import { usePlayback } from '../tracks/usePlayback'
 import { usePlaylistEditor } from './usePlaylistEditor'
 
 const ROW_TYPE = 'text/x-resonance-row'
 
+/** A local item as the player sees it: the file found on this computer, or the tags the playlist keeps. */
+function toPlayable(item: PlaylistItemDto, found: Map<string, LocalTrack> | null): PlayableItem {
+  if (item.track) return { kind: 'CATALOG', track: item.track }
+  const local = item.local!
+  const track = found?.get(local.path) ?? { ...local, album: null, codec: null, bitrateKbps: null, sampleRateHz: null }
+  return { kind: 'LOCAL', track }
+}
+
 /**
  * One playlist (табл. 1.6–1.7): drag rows to reorder, Delete or × to remove, Ctrl+Z / Ctrl+Y to undo and redo,
- * "Відновити початковий стан", rename by clicking the title, export to M3U, delete the playlist.
+ * "Відновити початковий стан", rename by clicking the title, export to M3U, delete the playlist. Local files
+ * of the playlist play from this computer; one that is not here is shown unavailable and skipped.
  */
 export function PlaylistPage({ id }: { id: string }) {
   const services = useServices()
@@ -24,7 +37,22 @@ export function PlaylistPage({ id }: { id: string }) {
   const [renaming, setRenaming] = useState(false)
   const [busy, setBusy] = useState(false)
 
-  const items: PlayableItem[] = catalogItems(playlist?.items.map((i) => i.track) ?? [])
+  const localPaths = playlist?.items.flatMap((i) => (i.local ? [i.local.path] : [])) ?? []
+  const found = useLoad(() => services.local.resolve(localPaths), [localPaths.join('\n')])
+  const items: PlayableItem[] = playlist?.items.map((i) => toPlayable(i, found.data)) ?? []
+  const missing = (index: number) => {
+    const local = playlist?.items[index]?.local
+    return !!local && !!found.data && !found.data.has(local.path)
+  }
+  /** Plays the list from `index`, leaving out local files that are not on this computer. */
+  function playFrom(index: number) {
+    const kept = items.map((item, i) => ({ item, i })).filter(({ i }) => !missing(i))
+    const start = Math.max(
+      kept.findIndex(({ i }) => i >= index),
+      0
+    )
+    if (kept.length > 0) play(kept.map(({ item }) => item), start)
+  }
 
   async function act(run: () => Promise<boolean>) {
     setBusy(true)
@@ -126,7 +154,7 @@ export function PlaylistPage({ id }: { id: string }) {
           {uk.playlists.tracksCount(playlist.items.length)}, {formatDuration(playlist.totalDurationSec)}
         </p>
         <div className="toolbar">
-          <button className="button button--primary" disabled={items.length === 0} onClick={() => play(items, 0)}>
+          <button className="button button--primary" disabled={items.length === 0} onClick={() => playFrom(0)}>
             {uk.playlists.play}
           </button>
           <button className="button" disabled={!canUndo || busy} onClick={() => void act(() => editor.undo())}>
@@ -156,7 +184,8 @@ export function PlaylistPage({ id }: { id: string }) {
       ) : (
         <TrackList
           items={items}
-          onPlay={(i) => play(items, i)}
+          onPlay={playFrom}
+          unavailable={missing}
           playingTrackId={playingId}
           rowProps={(index) => ({
             draggable: true,
@@ -164,8 +193,8 @@ export function PlaylistPage({ id }: { id: string }) {
             onClick: (e) => select(index, e),
             onDragStart: (e) => {
               e.dataTransfer.setData(ROW_TYPE, String(index))
-              const item = items[index]
-              if (item?.kind === 'CATALOG') setDraggedTracks(e.dataTransfer, [item.track.id])
+              const item = playlist?.items[index]
+              if (item) setDraggedTracks(e.dataTransfer, [sourceOf(item)])
               // "move" inside this list, "copy" onto another playlist in the sidebar
               e.dataTransfer.effectAllowed = 'copyMove'
             },

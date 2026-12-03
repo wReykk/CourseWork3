@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AddTracksCommand, MoveTrackCommand, RemoveTracksCommand, RenamePlaylistCommand } from './commands'
+import { AddTracksCommand, MoveTrackCommand, RemoveTracksCommand, RenamePlaylistCommand, RestoreSnapshotCommand } from './commands'
+import { PlaylistMemento } from './PlaylistMemento'
 import { FakePlaylistServer } from './testing'
 
 describe('playlist commands', () => {
@@ -68,5 +69,47 @@ describe('playlist commands', () => {
 
     expect(rename.execute(server.playlist)).toEqual({ meta: { title: 'Нове' } })
     expect(rename.undo(server.playlist)).toEqual({ meta: { title: 'Старе' } })
+  })
+
+  describe('local files in a playlist', () => {
+    const song = { path: 'C:/m/song.mp3', title: 'Song', artist: 'A', durationSec: 100, format: 'MP3' as const }
+
+    it('a local file is added and removed again by undo', async () => {
+      const server = new FakePlaylistServer(['a'])
+      const add = new AddTracksCommand([{ local: song }], null)
+
+      await server.apply(add.execute(server.playlist))
+      expect(server.trackIds).toEqual(['a', 'local:C:/m/song.mp3'])
+      expect(server.playlist.items[1]?.local).toEqual(song)
+
+      await server.apply(add.undo(server.playlist))
+      expect(server.trackIds).toEqual(['a'])
+    })
+
+    it('a removed local file comes back with its tags on undo', async () => {
+      const server = new FakePlaylistServer(['a'])
+      await server.apply(new AddTracksCommand([{ local: song }, 'b'], null).execute(server.playlist))
+      const remove = new RemoveTracksCommand([1])
+
+      await server.apply(remove.execute(server.playlist))
+      expect(server.trackIds).toEqual(['a', 'b'])
+      await server.apply(remove.undo(server.playlist))
+
+      expect(server.trackIds).toEqual(['a', 'local:C:/m/song.mp3', 'b'])
+      expect(server.playlist.items[1]?.local).toEqual(song)
+    })
+
+    it('"restore the initial state" brings local files back and the memento sees them', async () => {
+      const server = new FakePlaylistServer(['a'])
+      await server.apply(new AddTracksCommand([{ local: song }], null).execute(server.playlist))
+      const initial = PlaylistMemento.of(server.playlist)
+      await server.apply(new RemoveTracksCommand([0, 1]).execute(server.playlist))
+      expect(initial.matches(server.playlist)).toBe(false)
+
+      await server.apply(new RestoreSnapshotCommand(initial).execute(server.playlist))
+
+      expect(server.trackIds).toEqual(['a', 'local:C:/m/song.mp3'])
+      expect(initial.matches(server.playlist)).toBe(true)
+    })
   })
 })
