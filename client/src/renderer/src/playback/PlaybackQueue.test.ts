@@ -138,4 +138,15 @@ describe('PlaybackQueue', () => {
     expect(q.current).toBeNull()
     expect(q.advance('ended')).toBeNull()
   })
+
+  it('upcoming in shuffle: the shuffled order that will actually play', () => {
+    const q = new PlaybackQueue(seeded(11))
+    q.setList([a, b, c, d], 0)
+    q.setShuffle(true)
+
+    const shown = q.upcoming().map((e) => e.item.track.title)
+
+    expect(shown).toHaveLength(3)
+    expect(playOut(q, 'skip').slice(0, 3)).toEqual(shown)
+  })
 })

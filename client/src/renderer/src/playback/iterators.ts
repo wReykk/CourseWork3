@@ -9,6 +9,7 @@ import { shuffleInPlace, type Rng } from './random'
  * - `next()` — automatic move after a track ended;
  * - `skip()` — the "Наступний" button (differs from `next()` only for repeat-one);
  * - `previous()` — the "Попередній" button;
+ * - `upcoming()` — the positions `skip()` will visit in this pass, without moving (the queue panel);
  * - `null` — nowhere to go.
  */
 export interface PlaybackIterator {
@@ -16,6 +17,7 @@ export interface PlaybackIterator {
   next(): number | null
   skip(): number | null
   previous(): number | null
+  upcoming(): number[]
 }
 
 export class SequentialIterator implements PlaybackIterator {
@@ -38,6 +40,10 @@ export class SequentialIterator implements PlaybackIterator {
 
   previous(): number | null {
     return this.position > 0 ? --this.position : null
+  }
+
+  upcoming(): number[] {
+    return [...Array(Math.max(this.length - this.position - 1, 0)).keys()].map((i) => this.position + 1 + i)
   }
 }
 
@@ -65,6 +71,10 @@ export class ShuffleIterator implements PlaybackIterator {
 
   previous(): number | null {
     return this.position > 0 ? (this.order[--this.position] ?? null) : null
+  }
+
+  upcoming(): number[] {
+    return this.order.slice(this.position + 1)
   }
 }
 
@@ -99,6 +109,11 @@ export class RepeatAllIterator implements PlaybackIterator {
     return this.inner.previous()
   }
 
+  /** The rest of this pass; the next pass is not decided yet (a new shuffle). */
+  upcoming(): number[] {
+    return this.inner.upcoming()
+  }
+
   private newPass(): number | null {
     if (this.length === 0) {
       return null
@@ -126,6 +141,10 @@ export class RepeatOneIterator implements PlaybackIterator {
 
   previous(): number | null {
     return this.inner.previous()
+  }
+
+  upcoming(): number[] {
+    return this.inner.upcoming()
   }
 }
 
