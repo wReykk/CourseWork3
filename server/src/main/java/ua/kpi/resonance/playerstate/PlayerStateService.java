@@ -28,10 +28,12 @@ public class PlayerStateService {
     /** Upsert: the first save creates the row, later saves overwrite it completely. */
     public PlayerStateDto save(UUID userId, PlayerStateDto req) {
         List<QueueItemDto> queue = req.queue() == null ? List.of() : req.queue();
+        List<QueueItemDto> upNext = req.upNext() == null ? List.of() : req.upNext();
         if (req.currentItem() != null) {
             checkItem(req.currentItem());
         }
         queue.forEach(PlayerStateService::checkItem);
+        upNext.forEach(PlayerStateService::checkItem);
         if (req.eq() != null) {
             EqBands.check(req.eq().preampDb(), req.eq().bandGains());
         }
@@ -39,7 +41,7 @@ public class PlayerStateService {
         states.insertIfAbsent(userId);
         PlayerState state = states.findById(userId).orElseThrow();
         state.replace(req.currentItem(), req.positionSec(), req.volume(), req.shuffle(), req.repeatMode(),
-                queue, req.eq());
+                queue, upNext, req.eq());
         return toDto(states.saveAndFlush(state));
     }
 
@@ -55,6 +57,6 @@ public class PlayerStateService {
 
     private static PlayerStateDto toDto(PlayerState s) {
         return new PlayerStateDto(s.getCurrentItem(), s.getPositionSec(), s.getVolume(), s.isShuffle(),
-                s.getRepeatMode(), s.getQueue(), s.getEq(), s.getUpdatedAt());
+                s.getRepeatMode(), s.getQueue(), s.getUpNext(), s.getEq(), s.getUpdatedAt());
     }
 }
