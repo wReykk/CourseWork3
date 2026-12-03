@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAppState, useServices } from '@renderer/store/services'
 import { useModel } from '../common/hooks'
 import { uk } from '../strings'
@@ -6,7 +6,7 @@ import { carriesTracks, droppedTracks } from '../tracks/dragTracks'
 import { NewPlaylistDialog } from './NewPlaylistDialog'
 
 /**
- * The playlists block of the sidebar: the user's playlists, "Новий плейлист", "Імпорт M3U". A track dragged
+ * The playlists block of the sidebar: the user's playlists and "Новий плейлист" (which also imports M3U). A track dragged
  * from any list and dropped on a playlist is added to it.
  */
 export function PlaylistSidebarList() {
@@ -19,17 +19,11 @@ export function PlaylistSidebarList() {
   )
   const [creating, setCreating] = useState(false)
   const [dropTarget, setDropTarget] = useState<string | null>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     void playlists.refresh()
   }, [playlists])
 
-  async function onImport(file: File | undefined) {
-    if (!file) return
-    const created = await playlists.importM3u(file)
-    if (created) navigate({ name: 'playlist', id: created.id })
-  }
 
   return (
     <section className="sidebar__playlists" aria-label={uk.nav.playlists}>
@@ -70,19 +64,6 @@ export function PlaylistSidebarList() {
         <button className="button button--quiet" onClick={() => setCreating(true)}>
           + {uk.playlists.newPlaylist}
         </button>
-        <button className="button button--quiet" onClick={() => fileInput.current?.click()}>
-          {uk.playlists.importM3u}
-        </button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".m3u,.m3u8,audio/x-mpegurl"
-          hidden
-          onChange={(e) => {
-            void onImport(e.target.files?.[0])
-            e.target.value = ''
-          }}
-        />
       </div>
       {creating && <NewPlaylistDialog onClose={() => setCreating(false)} />}
     </section>

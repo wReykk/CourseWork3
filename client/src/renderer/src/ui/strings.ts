@@ -120,6 +120,8 @@ export const uk = {
   playlists: {
     newPlaylist: 'Новий плейлист',
     importM3u: 'Імпорт M3U',
+    importFromFile: 'Імпортувати з файлу M3U',
+    importHint: 'або створіть плейлист із файлу M3U:',
     exportM3u: 'Експорт M3U',
     title: 'Назва',
     description: 'Опис',
