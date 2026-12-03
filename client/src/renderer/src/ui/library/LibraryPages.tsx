@@ -1,6 +1,7 @@
 import { useState, type DragEvent } from 'react'
 import type { PlayableItem } from '@renderer/audio/types'
 import { useServices } from '@renderer/store/services'
+import { findLocal, sortLocal, type LocalSort } from '@renderer/library/localLibrary'
 import type { LocalTrack } from '@shared/types'
 import { formatDate } from '../common/format'
 import { useLoad, useModel } from '../common/hooks'
@@ -75,7 +76,10 @@ export function LocalFilesPage() {
   )
   const [dragging, setDragging] = useState(false)
   const [editing, setEditing] = useState<LocalTrack | null>(null)
-  const items: PlayableItem[] = tracks.map((track) => ({ kind: 'LOCAL', track }))
+  const [query, setQuery] = useState('')
+  const [sortBy, setSortBy] = useState<LocalSort>('title')
+  const shown = sortLocal(findLocal(tracks, query), sortBy)
+  const items: PlayableItem[] = shown.map((track) => ({ kind: 'LOCAL', track }))
 
   async function remove(track: LocalTrack) {
     if (!window.confirm(uk.library.confirmRemove(track.title))) return
@@ -115,8 +119,37 @@ export function LocalFilesPage() {
         </div>
       </header>
       <p className="hint">{uk.library.dropHint}</p>
-      {items.length === 0 ? (
+      {tracks.length > 0 && (
+        <div className="local-tools">
+          <input
+            className="input local-tools__search"
+            type="search"
+            aria-label={uk.library.search}
+            placeholder={uk.library.searchPlaceholder}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <div className="local-tools__sort">
+            <span aria-hidden="true">{uk.library.sortBy}</span>
+            <select
+              className="input"
+              aria-label={uk.library.sortBy}
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as LocalSort)}
+            >
+              {(Object.keys(uk.library.sort) as LocalSort[]).map((key) => (
+                <option key={key} value={key}>
+                  {uk.library.sort[key]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+      {tracks.length === 0 ? (
         <p className="empty">{uk.library.localEmpty}</p>
+      ) : items.length === 0 ? (
+        <p className="empty">{uk.library.nothingFound}</p>
       ) : (
         <TrackList
           items={items}

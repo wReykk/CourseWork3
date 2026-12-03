@@ -578,6 +578,26 @@ h3 {
   color: var(--ink);
 }
 
+.local-tools {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.local-tools__search {
+  flex: 1 1 280px;
+  max-width: 480px;
+}
+
+.local-tools__sort {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
 .search-input {
   max-width: 560px;
   font-size: 17px;

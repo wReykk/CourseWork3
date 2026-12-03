@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AppConfig, ConfigBridge, LocalFilesBridge } from '@shared/bridge'
 import type { LocalTrack, ScanResult } from '@shared/types'
-import { LocalLibrary, skippedSummary } from './localLibrary'
+import { LocalLibrary, findLocal, skippedSummary, sortLocal } from './localLibrary'
 
 function track(path: string): LocalTrack {
   return {
@@ -219,6 +219,29 @@ describe('localLibrary', () => {
       )
 
       await expect(library.apply(track(A))).resolves.toMatchObject({ title: 'T', artist: 'R' })
+    })
+  })
+
+  describe('search and sort on the local files page', () => {
+    const songs: LocalTrack[] = [
+      { ...track('C:/m/1.mp3'), title: 'Apple', artist: 'Charli XCX', album: 'BRAT', durationSec: 152 },
+      { ...track('C:/m/2.mp3'), title: 'Seashore', artist: 'Mitski', album: null, durationSec: 90 },
+      { ...track('C:/m/3.mp3'), title: 'Club classics', artist: 'Charli XCX', album: 'BRAT', durationSec: 154 }
+    ]
+
+    it('finds by title, artist or album, ignoring case and extra spaces', () => {
+      expect(findLocal(songs, '  charli ').map((t) => t.title)).toEqual(['Apple', 'Club classics'])
+      expect(findLocal(songs, 'brat').map((t) => t.title)).toEqual(['Apple', 'Club classics'])
+      expect(findLocal(songs, 'SEA').map((t) => t.title)).toEqual(['Seashore'])
+      expect(findLocal(songs, '')).toEqual(songs)
+    })
+
+    it('sorts by title, artist, album or duration without changing the list it got', () => {
+      expect(sortLocal(songs, 'title').map((t) => t.title)).toEqual(['Apple', 'Club classics', 'Seashore'])
+      expect(sortLocal(songs, 'artist').map((t) => t.artist)).toEqual(['Charli XCX', 'Charli XCX', 'Mitski'])
+      expect(sortLocal(songs, 'album').map((t) => t.title)).toEqual(['Apple', 'Club classics', 'Seashore'])
+      expect(sortLocal(songs, 'duration').map((t) => t.durationSec)).toEqual([90, 152, 154])
+      expect(songs.map((t) => t.title)).toEqual(['Apple', 'Seashore', 'Club classics'])
     })
   })
 })
