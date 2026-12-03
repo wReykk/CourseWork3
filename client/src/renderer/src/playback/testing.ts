@@ -14,6 +14,8 @@ export class FakeFacade implements PlayerAudio {
   seeks: number[] = []
   stops = 0
   failLoad: Error | null = null
+  /** Items the browser cannot open: play() rejects and the media element reports an error, as Chromium does. */
+  readonly unplayable = new Set<PlayableItem>()
   /**
    * Like a browser on a slow network: play() waits for data until `finishPlay()`; a load() or pause() meanwhile
    * rejects the waiting play() with an AbortError ("interrupted by a new load request" / "by a call to pause()").
@@ -31,6 +33,10 @@ export class FakeFacade implements PlayerAudio {
     this.loads.push({ item, at: startAtSec })
   }
   async play(): Promise<void> {
+    if (this.current && this.unplayable.has(this.current)) {
+      this.fire('error', { kind: 'unsupported' })
+      throw new DOMException('The element has no supported sources.', 'NotSupportedError')
+    }
     this.playing = true
     if (this.slowPlay) {
       await new Promise<void>((resolve, reject) => (this.pendingPlay = { resolve, reject }))

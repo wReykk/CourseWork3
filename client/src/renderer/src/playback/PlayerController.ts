@@ -17,6 +17,11 @@ export interface PlayerControllerDeps {
   queue: PlaybackQueue
   recordListen: (trackId: string, listenedSec: number) => Promise<void>
   notify: (message: string) => void
+  /**
+   * Whether the server answers. Asked when a catalog track cannot be played: a stopped server makes every
+   * stream fail the same way, which must not look like a list of broken files.
+   */
+  serverReachable?: () => Promise<boolean>
 }
 
 export interface PlayerViewState {
@@ -60,6 +65,8 @@ export class PlayerController {
   private readonly listeners = new Set<() => void>()
   /** Number of the latest startCurrent: an older one that fails was superseded, not broken. */
   private startSeq = 0
+  /** A start is loading or waiting for play(): its own catch reports a failure, not the media error event. */
+  private starting = false
 
   constructor(private readonly deps: PlayerControllerDeps) {
     this.snapshot = this.read()
@@ -69,8 +76,7 @@ export class PlayerController {
     facade.on('ended', () => void this.onEnded())
     facade.on('error', (e) => {
       if (e.kind === 'unsupported') {
-        deps.notify(uk.unsupportedFormat)
-        void this.next()
+        if (!this.starting) void this.onBroken()
       } else {
         deps.notify(uk.connectionLost)
         this.emit()
@@ -256,6 +262,7 @@ export class PlayerController {
         return
       }
       try {
+        this.starting = true
         await facade.load(entry.item)
         await facade.play()
         this.emit()
@@ -265,11 +272,41 @@ export class PlayerController {
           this.emit()
           return
         }
+        if (await this.serverDown(entry)) {
+          if (start === this.startSeq) this.stopForServer()
+          return
+        }
         this.deps.notify(uk.unsupportedFormat)
         queue.advance('skip')
+      } finally {
+        if (start === this.startSeq) this.starting = false
       }
     }
     facade.stop()
+    this.emit()
+  }
+
+  /** The playing track broke (not during a start): a stopped server pauses once, a broken file is skipped. */
+  private async onBroken(): Promise<void> {
+    const entry = this.deps.queue.current
+    if (!entry) return
+    if (await this.serverDown(entry)) {
+      this.stopForServer()
+      return
+    }
+    if (this.deps.queue.current !== entry) return
+    this.deps.notify(uk.unsupportedFormat)
+    await this.next()
+  }
+
+  private async serverDown(entry: QueueEntry): Promise<boolean> {
+    if (entry.item.kind !== 'CATALOG' || !this.deps.serverReachable) return false
+    return !(await this.deps.serverReachable().catch(() => false))
+  }
+
+  private stopForServer(): void {
+    this.deps.facade.pause()
+    this.deps.notify(uk.connectionLost)
     this.emit()
   }
 

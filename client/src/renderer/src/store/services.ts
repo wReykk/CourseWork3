@@ -48,6 +48,9 @@ export interface Services {
   resolveQueueItem(dto: QueueItemDto): Promise<PlayableItem | null>
 }
 
+/** How long the player waits for the server before taking a failed stream for a stopped server. */
+const SERVER_CHECK_MS = 3000
+
 export function createServices(bridge: ResonanceBridge = window.resonance): Services {
   let serverUrl = 'http://localhost:8080'
   const baseUrl = () => serverUrl
@@ -67,7 +70,12 @@ export function createServices(bridge: ResonanceBridge = window.resonance): Serv
     facade,
     queue,
     recordListen: (trackId, sec) => api.me.recordListen(trackId, sec),
-    notify: (message) => store?.getState().notify(message, 'error')
+    notify: (message) => store?.getState().notify(message, 'error'),
+    serverReachable: () =>
+      fetch(`${baseUrl()}/api/genres`, { signal: AbortSignal.timeout(SERVER_CHECK_MS) }).then(
+        (r) => r.ok,
+        () => false
+      )
   })
   store = createAppStore({ session, player, saveTheme: (theme) => bridge.config.update({ theme }) })
   const eq = new EqualizerModel()
