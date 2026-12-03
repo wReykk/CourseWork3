@@ -8,6 +8,8 @@ directories:
 electronLanguages:
   - uk
   - en-US
+# Drops dxcompiler.dll (WebGPU shader compiler, ~25 MB): the app never uses WebGPU (НФВ-11).
+afterPack: build/after-pack.mjs
 files:
   - out/**
   - package.json
