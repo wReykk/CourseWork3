@@ -5,6 +5,7 @@ import { PlaybackQueue } from '@renderer/playback/PlaybackQueue'
 import { catalogItem, localItem } from '@renderer/playback/testing'
 import { ServicesContext, type Services } from '@renderer/store/services'
 import { uk } from '../strings'
+import { TRACKS_DRAG_TYPE } from './dragTracks'
 import { TrackList } from './TrackList'
 
 function renderList(items = [catalogItem('a'), catalogItem('b'), localItem('Локальна')], extra: object = {}) {
@@ -132,5 +133,18 @@ describe('TrackList', () => {
 
     expect(screen.queryByRole('menuitem', { name: uk.library.edit })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: uk.library.remove })).toBeNull()
+  })
+
+  it('a catalog row can be dragged: it carries the track id; a local row is not draggable', () => {
+    renderList()
+    const data: Record<string, string> = {}
+    const dataTransfer = { setData: (t: string, v: string) => (data[t] = v), effectAllowed: '' }
+
+    const row = screen.getByText('Трек b').closest('[role="row"]') as HTMLElement
+    fireEvent.dragStart(row, { dataTransfer })
+
+    expect(row).toHaveAttribute('draggable', 'true')
+    expect(JSON.parse(data[TRACKS_DRAG_TYPE]!)).toEqual(['b'])
+    expect(screen.getByText('Локальна').closest('[role="row"]')).not.toHaveAttribute('draggable', 'true')
   })
 })

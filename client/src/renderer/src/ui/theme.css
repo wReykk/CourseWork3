@@ -387,6 +387,12 @@ h3 {
   min-width: 0;
 }
 
+.nav-item--drop {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  background: var(--accent-soft);
+}
+
 .history-nav {
   display: flex;
   gap: 6px;

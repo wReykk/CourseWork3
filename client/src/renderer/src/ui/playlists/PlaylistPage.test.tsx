@@ -10,6 +10,7 @@ import { createAppStore } from '@renderer/store/appStore'
 import { ServicesContext, type Services } from '@renderer/store/services'
 import { Toasts } from '../common/Toasts'
 import { uk } from '../strings'
+import { TRACKS_DRAG_TYPE } from '../tracks/dragTracks'
 import { PlaylistPage } from './PlaylistPage'
 
 async function renderPage(trackIds = ['a', 'b', 'c']) {
@@ -115,6 +116,19 @@ describe('PlaylistPage', () => {
     })
 
     expect(server.trackIds).toEqual(['b', 'c', 'a'])
+  })
+
+  it('a row dragged out of the playlist carries its track, so it can be dropped on another playlist', async () => {
+    await renderPage(['a', 'b', 'c'])
+    const rows = screen.getAllByRole('row').slice(1)
+    const data = new Map<string, string>()
+    const dataTransfer = { setData: (k: string, v: string) => data.set(k, v), effectAllowed: '' }
+
+    fireEvent.dragStart(rows[1]!, { dataTransfer })
+
+    expect(JSON.parse(data.get(TRACKS_DRAG_TYPE)!)).toEqual(['b'])
+    // moving inside the list and copying to the sidebar must both be allowed
+    expect(dataTransfer.effectAllowed).toBe('copyMove')
   })
 
   it('rename by clicking the title', async () => {
