@@ -16,7 +16,9 @@ export class PlaylistLibrary {
   constructor(
     private readonly api: Api['playlists'],
     private readonly editor: PlaylistEditor,
-    private readonly notify: (message: string, kind?: 'info' | 'error') => void
+    private readonly notify: (message: string, kind?: 'info' | 'error') => void,
+    /** Yes/no question to the user (window.confirm in the app). */
+    private readonly confirm: (message: string) => boolean = (message) => window.confirm(message)
   ) {}
 
   get summaries(): PlaylistSummaryDto[] {
@@ -73,14 +75,20 @@ export class PlaylistLibrary {
 
   /**
    * "Додати до плейлиста": through the editor (undoable) when that playlist is open, otherwise straight to
-   * the server with its current version.
+   * the server with its current version. A track already in the playlist is added only if the user agrees.
    */
   async addTracks(playlistId: string, trackIds: string[]): Promise<void> {
     try {
-      if (this.editor.playlist?.id === playlistId) {
+      const open = this.editor.playlist?.id === playlistId ? this.editor.playlist : null
+      const current = open ?? (await this.api.get(playlistId))
+      const repeated = current.items.filter((i) => trackIds.includes(i.track.id)).map((i) => i.track.title)
+      if (repeated.length > 0) {
+        const names = [...new Set(repeated)].join('», «')
+        if (!this.confirm(uk.playlists.confirmDuplicate(names, current.title))) return
+      }
+      if (open) {
         if (!(await this.editor.run(new AddTracksCommand(trackIds, null)))) return
       } else {
-        const current = await this.api.get(playlistId)
         await this.api.applyOperations(
           playlistId,
           current.version,
