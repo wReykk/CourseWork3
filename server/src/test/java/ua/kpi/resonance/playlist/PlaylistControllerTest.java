@@ -190,6 +190,50 @@ class PlaylistControllerTest {
                 .andExpect(jsonPath("$.version").value(1));
     }
 
+    private static final String LOCAL_ITEM = """
+            {"type":"ADD","local":{"path":"C:/Music/Mitski/Nobody.mp3","title":"Nobody","artist":"Mitski",
+             "durationSec":193,"format":"MP3"}}""";
+
+    @Test
+    void localFileInAPlaylist() throws Exception {
+        TrackDto mp3 = importTrack("sine.mp3");
+        String id = createPlaylist(bearer, "{\"title\":\"Змішаний\"}");
+
+        send(patch("/api/playlists/" + id + "/items"), bearer, "{\"version\":0,\"operations\":["
+                + "{\"type\":\"ADD\",\"trackId\":\"" + mp3.id() + "\"}," + LOCAL_ITEM + "]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].track.id").value(mp3.id().toString()))
+                .andExpect(jsonPath("$.items[0].local").doesNotExist())
+                .andExpect(jsonPath("$.items[1].track").doesNotExist())
+                .andExpect(jsonPath("$.items[1].local.path").value("C:/Music/Mitski/Nobody.mp3"))
+                .andExpect(jsonPath("$.items[1].local.title").value("Nobody"))
+                .andExpect(jsonPath("$.items[1].local.format").value("MP3"))
+                .andExpect(jsonPath("$.totalDurationSec").value(2 + 193));
+
+        send(get("/api/playlists/" + id), bearer, null).andExpect(jsonPath("$.items[1].local.artist").value("Mitski"));
+        String m3u = send(get("/api/playlists/" + id + "/export.m3u"), bearer, null)
+                .andReturn().getResponse().getContentAsString();
+        assertThat(m3u).contains("#EXTINF:193,Mitski - Nobody\nC:/Music/Mitski/Nobody.mp3");
+    }
+
+    @Test
+    void addNeedsExactlyOneOfTrackAndLocalFile() throws Exception {
+        TrackDto mp3 = importTrack("sine.mp3");
+        String id = createPlaylist(bearer, "{\"title\":\"P\"}");
+
+        send(patch("/api/playlists/" + id + "/items"), bearer, "{\"version\":0,\"operations\":[{\"type\":\"ADD\"}]}")
+                .andExpect(status().isBadRequest());
+        send(patch("/api/playlists/" + id + "/items"), bearer, "{\"version\":0,\"operations\":[{\"type\":\"ADD\","
+                + "\"trackId\":\"" + mp3.id() + "\",\"local\":{\"path\":\"a.mp3\",\"title\":\"a\",\"artist\":\"b\","
+                + "\"durationSec\":1,\"format\":\"MP3\"}}]}")
+                .andExpect(status().isBadRequest());
+        send(patch("/api/playlists/" + id + "/items"), bearer, "{\"version\":0,\"operations\":[{\"type\":\"ADD\","
+                + "\"local\":{\"path\":\" \",\"title\":\"a\",\"artist\":\"b\",\"durationSec\":1,\"format\":\"MP3\"}}]}")
+                .andExpect(status().isBadRequest());
+        send(get("/api/playlists/" + id), bearer, null).andExpect(jsonPath("$.items.length()").value(0));
+    }
+
     @Test
     void foreignPlaylistIs404() throws Exception {
         String id = createPlaylist(bearer, "{\"title\":\"Моє\"}");
