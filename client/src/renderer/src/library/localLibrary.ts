@@ -44,6 +44,32 @@ function extension(path: string): string {
   return dot < 0 ? '' : path.slice(dot + 1).toLowerCase()
 }
 
+export type LocalSort = 'title' | 'artist' | 'album' | 'duration'
+
+/** Tracks whose title, artist or album contains the query (case does not matter); all for an empty query. */
+export function findLocal(tracks: LocalTrack[], query: string): LocalTrack[] {
+  const q = query.trim().toLocaleLowerCase('uk')
+  if (!q) return tracks
+  return tracks.filter((t) =>
+    [t.title, t.artist, t.album ?? ''].some((field) => field.toLocaleLowerCase('uk').includes(q))
+  )
+}
+
+/** A sorted copy; ties (same artist or album) are ordered by title, tracks without an album go last. */
+export function sortLocal(tracks: LocalTrack[], by: LocalSort): LocalTrack[] {
+  const byTitle = (a: LocalTrack, b: LocalTrack) => a.title.localeCompare(b.title, 'uk')
+  const compare: Record<LocalSort, (a: LocalTrack, b: LocalTrack) => number> = {
+    title: byTitle,
+    artist: (a, b) => a.artist.localeCompare(b.artist, 'uk') || byTitle(a, b),
+    album: (a, b) =>
+      (a.album === null ? 1 : 0) - (b.album === null ? 1 : 0) ||
+      (a.album ?? '').localeCompare(b.album ?? '', 'uk') ||
+      byTitle(a, b),
+    duration: (a, b) => a.durationSec - b.durationSec || byTitle(a, b)
+  }
+  return [...tracks].sort(compare[by])
+}
+
 interface Prefs {
   edits: Record<string, LocalTrackEdit>
   removed: Set<string>
