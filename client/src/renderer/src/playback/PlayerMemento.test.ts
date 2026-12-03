@@ -83,6 +83,44 @@ describe('PlayerMemento', () => {
     expect(after.facade.loads).toEqual([{ item: cat, at: 0 }])
   })
 
+  it('tracks queued with "play next" / "add to queue" are saved and come back in order', async () => {
+    const queued = catalogItem('q')
+    const before = controller()
+    await before.c.playList([cat, other], 0)
+    before.queue.addToQueue([loc, queued])
+
+    const snapshot = toSnapshot(before.c.createMemento(), null, 'x')
+    expect(snapshot.upNext).toEqual([
+      expect.objectContaining({ kind: 'LOCAL', title: 'Пісня' }),
+      expect.objectContaining({ kind: 'CATALOG', trackId: 'q' })
+    ])
+
+    const after = controller()
+    await after.c.restore(fromSnapshot(JSON.parse(JSON.stringify(snapshot))), resolver([cat, other, queued]))
+
+    expect(after.queue.list.map((e) => e.item)).toEqual([cat, other])
+    expect(after.queue.upNext.map((e) => e.item)).toEqual([queued])
+  })
+
+  it('a snapshot saved before upNext existed restores with an empty up-next queue', async () => {
+    const memento = fromSnapshot({
+      currentItem: null,
+      positionSec: 0,
+      volume: 1,
+      shuffle: false,
+      repeatMode: 'OFF',
+      queue: [{ kind: 'CATALOG', trackId: 'a', localPath: null, title: 'Трек a' }],
+      eq: null,
+      updatedAt: 'x'
+    } as unknown as Parameters<typeof fromSnapshot>[0])
+
+    const after = controller()
+    await after.c.restore(memento, resolver([cat]))
+
+    expect(after.queue.upNext).toEqual([])
+    expect(after.c.state.current?.item).toBe(cat)
+  })
+
   it('empty player → empty snapshot, restore does nothing', async () => {
     const before = controller()
     const snapshot = toSnapshot(before.c.createMemento(), null, 'x')
