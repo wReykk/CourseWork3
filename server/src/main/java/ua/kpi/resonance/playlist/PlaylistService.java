@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -126,11 +127,7 @@ public class PlaylistService {
                 case ItemOperation.Add add -> {
                     int at = add.position() == null ? working.size() : add.position();
                     requirePosition(at, working.size());
-                    Track track = add.trackId() == null ? null : tracks.findById(add.trackId()).orElse(null);
-                    if (track == null) {
-                        throw ApiException.badRequest("Трек не знайдено");
-                    }
-                    PlaylistItem item = new PlaylistItem(playlistId, track, at);
+                    PlaylistItem item = newItem(playlistId, add, at);
                     working.add(at, item);
                     created.add(item);
                 }
@@ -169,7 +166,8 @@ public class PlaylistService {
             List<PlaylistItem> kept = new ArrayList<>();
             List<PlaylistItem> removed = new ArrayList<>();
             for (PlaylistItem item : items.findOrdered(playlistId)) {
-                (item.getTrack().getId().equals(trackId) ? removed : kept).add(item);
+                boolean gone = item.getTrack() != null && item.getTrack().getId().equals(trackId);
+                (gone ? removed : kept).add(item);
             }
             items.deleteAll(removed);
             for (int i = 0; i < kept.size(); i++) {
@@ -199,6 +197,21 @@ public class PlaylistService {
         }
     }
 
+    /** A catalog track or a local file — exactly one of them. */
+    private PlaylistItem newItem(UUID playlistId, ItemOperation.Add add, int at) {
+        if ((add.trackId() == null) == (add.local() == null)) {
+            throw ApiException.badRequest("Потрібен або trackId, або local");
+        }
+        if (add.local() != null) {
+            if (add.local().path() == null || add.local().path().isBlank()) {
+                throw ApiException.badRequest("Шлях до локального файлу не може бути порожнім");
+            }
+            return new PlaylistItem(playlistId, add.local(), at);
+        }
+        Track track = tracks.findById(add.trackId()).orElseThrow(() -> ApiException.badRequest("Трек не знайдено"));
+        return new PlaylistItem(playlistId, track, at);
+    }
+
     private static PlaylistItem find(List<PlaylistItem> list, UUID itemId) {
         return list.stream()
                 .filter(i -> i.getId() != null && i.getId().equals(itemId))
@@ -207,16 +220,19 @@ public class PlaylistService {
     }
 
     private PlaylistDto toDto(Playlist playlist, List<PlaylistItem> ordered, UUID userId) {
-        List<Track> distinct = ordered.stream().map(PlaylistItem::getTrack).distinct().toList();
+        List<Track> distinct = ordered.stream().map(PlaylistItem::getTrack).filter(Objects::nonNull).distinct()
+                .toList();
         Map<UUID, TrackDto> dtos = new LinkedHashMap<>();
         for (TrackDto dto : catalog.describeAll(distinct, userId)) {
             dtos.put(dto.id(), dto);
         }
         List<PlaylistItemDto> itemDtos = ordered.stream()
-                .map(i -> new PlaylistItemDto(i.getId(), i.getPosition(), dtos.get(i.getTrack().getId()),
-                        i.getAddedAt()))
+                .map(i -> new PlaylistItemDto(i.getId(), i.getPosition(),
+                        i.getTrack() == null ? null : dtos.get(i.getTrack().getId()), i.getLocal(), i.getAddedAt()))
                 .toList();
-        int total = itemDtos.stream().mapToInt(i -> i.track().durationSec()).sum();
+        int total = itemDtos.stream()
+                .mapToInt(i -> i.track() != null ? i.track().durationSec() : i.local().durationSec())
+                .sum();
         return new PlaylistDto(playlist.getId(), playlist.getTitle(), playlist.getDescription(),
                 playlist.isPublic(), playlist.getVersion(), playlist.getUpdatedAt(), itemDtos, total);
     }
