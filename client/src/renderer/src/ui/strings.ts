@@ -132,6 +132,7 @@ export const uk = {
     confirmRemove: (title: string) => `Видалити плейлист «${title}»? Цю дію не можна скасувати`,
     removed: (title: string) => `Плейлист «${title}» видалено`,
     added: (title: string) => `Додано до «${title}»`,
+    fileMissing: 'Файлу немає на цьому комп’ютері',
     confirmDuplicate: (track: string, playlist: string) =>
       `«${track}» вже є в плейлисті «${playlist}». Все одно додати?`,
     imported: (title: string, count: number) => `Створено плейлист «${title}», треків: ${count}`,

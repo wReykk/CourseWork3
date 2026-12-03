@@ -6,6 +6,7 @@ import type { LocalTrack } from '@shared/types'
 import { formatDuration } from '../common/format'
 import { useModel } from '../common/hooks'
 import { uk } from '../strings'
+import { sourceOfPlayable, type ItemSource } from '@renderer/playlists/itemSource'
 import { setDraggedTracks } from './dragTracks'
 import { TrackContextMenu, type PlaylistTarget } from './TrackContextMenu'
 import { TrackInfo } from './TrackInfo'
@@ -15,13 +16,16 @@ export interface TrackListProps {
   /** Double click / Enter on row `index`: play the whole list from it. */
   onPlay(index: number): void
   playlistTargets?: PlaylistTarget[]
-  onAddToPlaylist?(playlistId: string, trackIds: string[]): void
+  /** Catalog tracks and local files alike, as item sources. */
+  onAddToPlaylist?(playlistId: string, sources: ItemSource[]): void
   /** Extra cell at the row end (e.g. "played at" in history, a remove button in a playlist). */
   trailing?: (item: PlayableItem, index: number) => ReactNode
   /** Row attributes for drag and drop and selection in a playlist (Task 12). */
   rowProps?: (index: number) => React.HTMLAttributes<HTMLDivElement> & { 'data-selected'?: boolean }
   /** The key of the playing entry's item, to mark the row. */
   playingTrackId?: string | null
+  /** Rows that cannot be played here (a playlist's local file missing on this computer). */
+  unavailable?(index: number): boolean
   /** Context menu of local files: "Редагувати відомості" and "Прибрати з бібліотеки". */
   onEditLocal?(track: LocalTrack): void
   onRemoveLocal?(track: LocalTrack): void
@@ -37,7 +41,8 @@ export function TrackList({
   rowProps,
   playingTrackId,
   onEditLocal,
-  onRemoveLocal
+  onRemoveLocal,
+  unavailable
 }: TrackListProps) {
   const services = useServices()
   const [menu, setMenu] = useState<{ index: number; x: number; y: number } | null>(null)
@@ -86,6 +91,7 @@ export function TrackList({
         {items.map((item, index) => {
           const extra = rowProps?.(index) ?? {}
           const playing = item.kind === 'CATALOG' ? item.track.id === playingTrackId : item.track.path === playingTrackId
+          const missing = unavailable?.(index) ?? false
           const format = item.kind === 'CATALOG' ? item.track.files[0]?.format : item.track.format
           const album = item.kind === 'CATALOG' ? item.track.album : null
           return (
@@ -93,20 +99,25 @@ export function TrackList({
               key={`${index}-${item.kind === 'CATALOG' ? item.track.id : item.track.path}`}
               role="row"
               tabIndex={0}
-              // A catalog track can be dragged onto a playlist in the sidebar (a playlist page uses its own drag).
-              draggable={item.kind === 'CATALOG' ? true : undefined}
+              // A row can be dragged onto a playlist in the sidebar (a playlist page adds its own reordering).
+              draggable
               onDragStart={(e) => {
-                if (item.kind !== 'CATALOG') return
-                setDraggedTracks(e.dataTransfer, [item.track.id])
+                setDraggedTracks(e.dataTransfer, [sourceOfPlayable(item)])
                 e.dataTransfer.effectAllowed = 'copy'
               }}
+              title={missing ? uk.playlists.fileMissing : undefined}
               {...extra}
-              className={['tracks__row', playing ? 'tracks__row--playing' : '', extra.className ?? '']
+              className={[
+                'tracks__row',
+                playing ? 'tracks__row--playing' : '',
+                missing ? 'tracks__row--unavailable' : '',
+                extra.className ?? ''
+              ]
                 .filter(Boolean)
                 .join(' ')}
-              onDoubleClick={() => onPlay(index)}
+              onDoubleClick={() => !missing && onPlay(index)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') onPlay(index)
+                if (e.key === 'Enter' && !missing) onPlay(index)
                 extra.onKeyDown?.(e)
               }}
               onContextMenu={(e) => {
@@ -117,6 +128,7 @@ export function TrackList({
               <span className="tracks__index">
                 <span className="tracks__number">{index + 1}</span>
                 <PlayButton
+                  disabled={missing}
                   current={playing}
                   playing={playing && playerPlaying}
                   title={item.track.title}
@@ -170,7 +182,7 @@ export function TrackList({
             showInfo: () => setInfo(menuItem),
             playlistTargets,
             addToPlaylist: onAddToPlaylist
-              ? (playlistId) => menuItem.kind === 'CATALOG' && onAddToPlaylist(playlistId, [menuItem.track.id])
+              ? (playlistId) => onAddToPlaylist(playlistId, [sourceOfPlayable(menuItem)])
               : undefined,
             editLocal: menuItem.kind === 'LOCAL' && onEditLocal ? () => onEditLocal(menuItem.track) : undefined,
             removeLocal: menuItem.kind === 'LOCAL' && onRemoveLocal ? () => onRemoveLocal(menuItem.track) : undefined
@@ -187,11 +199,13 @@ export function TrackList({
  * current row, where it pauses and resumes instead of starting over).
  */
 function PlayButton({
+  disabled,
   current,
   playing,
   title,
   onClick
 }: {
+  disabled: boolean
   current: boolean
   playing: boolean
   title: string
@@ -202,6 +216,7 @@ function PlayButton({
       className={current ? 'tracks__play tracks__play--current' : 'tracks__play'}
       aria-label={playing ? uk.player.pause : uk.tracks.playTrack(title)}
       title={playing ? uk.player.pause : uk.tracks.play}
+      disabled={disabled}
       onClick={(e) => {
         e.stopPropagation()
         onClick()

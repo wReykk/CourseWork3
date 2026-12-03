@@ -54,10 +54,10 @@ export function PlaylistSidebarList() {
                 onDragLeave={() => setDropTarget(null)}
                 onDrop={(e) => {
                   setDropTarget(null)
-                  const ids = droppedTracks(e.dataTransfer)
-                  if (ids.length === 0) return
+                  const sources = droppedTracks(e.dataTransfer)
+                  if (sources.length === 0) return
                   e.preventDefault()
-                  void playlists.addTracks(p.id, ids)
+                  void playlists.addTracks(p.id, sources)
                 }}
               >
                 {p.title}

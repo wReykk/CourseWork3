@@ -169,6 +169,16 @@ export class LocalLibrary {
     return this.byPath.get(path)
   }
 
+  /**
+   * Files of a playlist on this computer: path → track (with the user's edit). A file that is gone is absent.
+   * Scanning also lets the player open the files; the tracks are not added to "Локальні файли".
+   */
+  async resolve(paths: string[]): Promise<Map<string, LocalTrack>> {
+    if (paths.length === 0) return new Map()
+    const [result, prefs] = await Promise.all([this.bridge.scan(paths), this.loadPrefs()])
+    return new Map(result.tracks.map((t) => [t.path, withEdit(t, prefs.edits[t.path])]))
+  }
+
   /** The user's edit put on a track found elsewhere (a queue restored from the saved player state). */
   async apply(track: LocalTrack): Promise<LocalTrack> {
     return withEdit(track, (await this.loadPrefs()).edits[track.path])

@@ -25,7 +25,7 @@ export function createPages(playlistProps?: PlaylistProps): Record<string, (id?:
     search: () => <SearchPage playlistProps={playlistProps} />,
     likes: () => <LikesPage playlistProps={playlistProps} />,
     history: () => <HistoryPage playlistProps={playlistProps} />,
-    local: () => <LocalFilesPage />,
+    local: () => <LocalFilesPage playlistProps={playlistProps} />,
     album: (id) => (id ? <AlbumPage key={id} id={id} playlistProps={playlistProps} /> : null),
     artist: (id) => (id ? <ArtistPage key={id} id={id} playlistProps={playlistProps} /> : null),
     playlist: (id) => (id ? <PlaylistPage key={id} id={id} /> : null),
@@ -45,7 +45,7 @@ export function MainWindow() {
   )
   const pages = createPages({
     playlistTargets: targets.map((p) => ({ id: p.id, title: p.title })),
-    onAddToPlaylist: (playlistId, trackIds) => void playlists.addTracks(playlistId, trackIds)
+    onAddToPlaylist: (playlistId, sources) => void playlists.addTracks(playlistId, sources)
   })
   const toggle = (which: 'queue' | 'eq') => setDrawer((d) => (d === which ? null : which))
   return (

@@ -84,10 +84,20 @@ export interface PlaylistSummaryDto {
   version: number
   updatedAt: ISODate
 }
+/** A file of the playlist owner's computer: the server stores only its path and tags. */
+export interface LocalItemDto {
+  path: string
+  title: string
+  artist: string
+  durationSec: number
+  format: AudioFormat
+}
+/** Exactly one of `track` (a catalog track) and `local` (a file of the owner's computer) is set. */
 export interface PlaylistItemDto {
   id: UUID
   position: number
-  track: TrackDto
+  track: TrackDto | null
+  local: LocalItemDto | null
   addedAt: ISODate
 }
 export interface PlaylistDto {
@@ -101,7 +111,7 @@ export interface PlaylistDto {
   totalDurationSec: number
 }
 export type ItemOperation =
-  | { type: 'ADD'; trackId: UUID; position?: number | null }
+  | { type: 'ADD'; trackId?: UUID; local?: LocalItemDto; position?: number | null }
   | { type: 'REMOVE'; itemId: UUID }
   | { type: 'MOVE'; itemId: UUID; toPosition: number }
 export interface PlaylistImportResult {

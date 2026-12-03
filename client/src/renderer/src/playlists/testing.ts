@@ -35,13 +35,14 @@ export class FakePlaylistServer implements PlaylistApi {
       isPublic: false,
       version: 0,
       updatedAt: '2026-12-01T00:00:00Z',
-      items: trackIds.map((t, i) => ({ id: this.newId(), position: i, track: track(t), addedAt: 'x' })),
+      items: trackIds.map((t, i) => ({ id: this.newId(), position: i, track: track(t), local: null, addedAt: 'x' })),
       totalDurationSec: 0
     }
   }
 
+  /** Track ids in order; a local file shows as `local:<path>`. */
   get trackIds(): string[] {
-    return this.playlist.items.map((i) => i.track.id)
+    return this.playlist.items.map((i) => i.track?.id ?? `local:${i.local?.path}`)
   }
 
   /** Someone else edits the playlist (another device). */
@@ -61,7 +62,11 @@ export class FakePlaylistServer implements PlaylistApi {
       if (op.type === 'ADD') {
         const at = op.position ?? items.length
         if (at < 0 || at > items.length) throw new ApiError(400, 'VALIDATION_ERROR', 'bad position')
-        items.splice(at, 0, { id: this.newId(), position: 0, track: track(op.trackId), addedAt: 'x' })
+        if (!op.trackId === !op.local) throw new ApiError(400, 'VALIDATION_ERROR', 'trackId or local')
+        const added = op.local
+          ? { track: null, local: op.local }
+          : { track: track(op.trackId ?? ''), local: null }
+        items.splice(at, 0, { id: this.newId(), position: 0, ...added, addedAt: 'x' })
       } else {
         const index = items.findIndex((i) => i.id === op.itemId)
         if (index < 0) throw new ApiError(400, 'VALIDATION_ERROR', 'Елемент плейлиста не знайдено')

@@ -36,13 +36,14 @@ describe('PlaylistSidebarList', () => {
   it('tracks dropped on a playlist are added to it (one drag instead of a menu)', () => {
     const { playlists } = renderList()
     const target = screen.getByRole('button', { name: 'Вечір' })
-    const dataTransfer = transfer({ [TRACKS_DRAG_TYPE]: JSON.stringify(['a', 'b']) })
+    const local = { path: 'C:/m/x.mp3', title: 'X', artist: 'A', durationSec: 1, format: 'MP3' }
+    const dataTransfer = transfer({ [TRACKS_DRAG_TYPE]: JSON.stringify([{ trackId: 'a' }, { local }]) })
 
     fireEvent.dragOver(target, { dataTransfer })
     expect(target).toHaveClass('nav-item--drop')
     fireEvent.drop(target, { dataTransfer })
 
-    expect(playlists.addTracks).toHaveBeenCalledWith('p2', ['a', 'b'])
+    expect(playlists.addTracks).toHaveBeenCalledWith('p2', [{ trackId: 'a' }, { local }])
     expect(target).not.toHaveClass('nav-item--drop')
   })
 

@@ -70,17 +70,18 @@ describe('TrackList', () => {
     expect(add).toHaveBeenCalledWith([expect.objectContaining({ kind: 'LOCAL' })])
   })
 
-  it('local tracks have no playlist submenu', async () => {
-    const targets = [{ id: 'p1', title: 'Ранок' }]
-    renderList(undefined, { playlistTargets: targets, onAddToPlaylist: vi.fn() })
-
-    fireEvent.contextMenu(screen.getByText('Трек a'))
-    expect(screen.getByRole('menuitem', { name: uk.tracks.addToPlaylist })).toBeInTheDocument()
-    await userEvent.keyboard('{Escape}')
+  it('a local file can be added to a playlist too (by its path and tags); it has no like', async () => {
+    const onAddToPlaylist = vi.fn()
+    renderList(undefined, { playlistTargets: [{ id: 'p1', title: 'Ранок' }], onAddToPlaylist })
 
     fireEvent.contextMenu(screen.getByText('Локальна'))
-    expect(screen.queryByRole('menuitem', { name: uk.tracks.addToPlaylist })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: uk.tracks.like })).toBeNull()
+    await userEvent.click(screen.getByRole('menuitem', { name: uk.tracks.addToPlaylist }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Ранок' }))
+
+    expect(onAddToPlaylist).toHaveBeenCalledWith('p1', [
+      { local: expect.objectContaining({ title: 'Локальна', path: expect.stringContaining('Локальна.mp3'), format: 'MP3' }) }
+    ])
   })
 
   it('add to playlist from the submenu', async () => {
@@ -91,7 +92,7 @@ describe('TrackList', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: uk.tracks.addToPlaylist }))
     await userEvent.click(screen.getByRole('menuitem', { name: 'Ранок' }))
 
-    expect(onAddToPlaylist).toHaveBeenCalledWith('p1', ['b'])
+    expect(onAddToPlaylist).toHaveBeenCalledWith('p1', [{ trackId: 'b' }])
   })
 
   it('file info shows format details', async () => {
@@ -141,17 +142,29 @@ describe('TrackList', () => {
     expect(screen.queryByRole('menuitem', { name: uk.library.remove })).toBeNull()
   })
 
-  it('a catalog row can be dragged: it carries the track id; a local row is not draggable', () => {
+  it('a row can be dragged onto a playlist: a catalog row carries its track, a local row its file', () => {
     renderList()
     const data: Record<string, string> = {}
     const dataTransfer = { setData: (t: string, v: string) => (data[t] = v), effectAllowed: '' }
 
     const row = screen.getByText('Трек b').closest('[role="row"]') as HTMLElement
     fireEvent.dragStart(row, { dataTransfer })
-
     expect(row).toHaveAttribute('draggable', 'true')
-    expect(JSON.parse(data[TRACKS_DRAG_TYPE]!)).toEqual(['b'])
-    expect(screen.getByText('Локальна').closest('[role="row"]')).not.toHaveAttribute('draggable', 'true')
+    expect(JSON.parse(data[TRACKS_DRAG_TYPE]!)).toEqual([{ trackId: 'b' }])
+
+    const localRow = screen.getByText('Локальна').closest('[role="row"]') as HTMLElement
+    fireEvent.dragStart(localRow, { dataTransfer })
+    expect(JSON.parse(data[TRACKS_DRAG_TYPE]!)).toEqual([{ local: expect.objectContaining({ title: 'Локальна' }) }])
+  })
+
+  it('an unavailable row (a local file missing on this computer) is dimmed and cannot be played', async () => {
+    const { onPlay } = renderList(undefined, { unavailable: (i: number) => i === 2 })
+    const row = screen.getByText('Локальна').closest('[role="row"]') as HTMLElement
+
+    expect(row).toHaveClass('tracks__row--unavailable')
+    expect(row).toHaveAttribute('title', uk.playlists.fileMissing)
+    await userEvent.dblClick(screen.getByText('Локальна'))
+    expect(onPlay).not.toHaveBeenCalled()
   })
 
   it('one click on the play button of a row plays the list from it', async () => {
