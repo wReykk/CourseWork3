@@ -91,7 +91,9 @@ public class CatalogService {
     }
 
     public List<GenreDto> listGenres() {
-        return genres.findAllByOrderByNameAsc().stream().map(g -> new GenreDto(g.getId(), g.getName())).toList();
+        return genres.countTracksByGenre().stream()
+                .map(row -> new GenreDto((UUID) row[0], (String) row[1], ((Number) row[2]).intValue()))
+                .toList();
     }
 
     public SearchResultDto search(String query, UUID userId) {
