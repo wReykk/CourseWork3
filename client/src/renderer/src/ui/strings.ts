@@ -74,6 +74,8 @@ export const uk = {
 
   catalog: {
     tracks: 'Треки',
+    genres: 'Жанри',
+    genre: 'Жанр',
     albums: 'Альбоми',
     artists: 'Виконавці',
     allGenres: 'Усі жанри',

@@ -63,6 +63,8 @@ export interface ArtistDto {
 export interface GenreDto {
   id: UUID
   name: string
+  /** How many tracks the genre has (only genres with tracks are listed). */
+  trackCount: number
 }
 export interface PageDto<T> {
   items: T[]

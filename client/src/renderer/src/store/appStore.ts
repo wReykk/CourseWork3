@@ -6,7 +6,7 @@ export type Theme = 'light' | 'dark'
 
 /** Screens of the one-window app (no router: the store holds where we are). */
 export interface Route {
-  name: 'home' | 'search' | 'likes' | 'history' | 'local' | 'album' | 'artist' | 'playlist' | 'admin'
+  name: 'home' | 'search' | 'likes' | 'history' | 'local' | 'genre' | 'album' | 'artist' | 'playlist' | 'admin'
   id?: string
 }
 
