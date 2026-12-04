@@ -90,6 +90,57 @@ class TrackDeletionTest {
         return id;
     }
 
+    /** Moves the track into a new album of a new artist, so this test owns both. Returns {albumId, artistId}. */
+    private String[] ownAlbumAndArtist(String trackId, String albumTitle, String artistName) {
+        String album = jdbc.queryForObject("insert into albums (title) values (?) returning id::text", String.class,
+                albumTitle);
+        String artist = jdbc.queryForObject("insert into artists (name) values (?) returning id::text", String.class,
+                artistName);
+        jdbc.update("insert into album_artists (album_id, artist_id) values (?::uuid, ?::uuid)", album, artist);
+        jdbc.update("update tracks set album_id = ?::uuid where id = ?::uuid", album, trackId);
+        jdbc.update("delete from track_artists where track_id = ?::uuid", trackId);
+        jdbc.update("insert into track_artists (track_id, artist_id, position) values (?::uuid, ?::uuid, 0)",
+                trackId, artist);
+        return new String[] {album, artist};
+    }
+
+    private int count(String table, String id) {
+        return jdbc.queryForObject("select count(*) from " + table + " where id = ?::uuid", Integer.class, id);
+    }
+
+    @Test
+    void deletingTheLastTrackOfAnAlbumRemovesTheEmptyAlbumAndArtist() throws Exception {
+        String admin = bearer("/api/auth/login", """
+                {"email": "admin@resonance.local", "password": "admin-test-password"}""");
+        String track = upload(admin, "sine.mp3");
+        String[] own = ownAlbumAndArtist(track, "Порожній альбом", "Виконавець без треків");
+
+        mvc.perform(delete("/api/admin/tracks/" + track).header("Authorization", admin))
+                .andExpect(status().isNoContent());
+
+        assertThat(count("albums", own[0])).isZero();
+        assertThat(count("artists", own[1])).isZero();
+    }
+
+    @Test
+    void albumAndArtistWithOtherTracksStay() throws Exception {
+        String admin = bearer("/api/auth/login", """
+                {"email": "admin@resonance.local", "password": "admin-test-password"}""");
+        String first = upload(admin, "sine.mp3");
+        String second = upload(admin, "sine.flac");
+        String[] own = ownAlbumAndArtist(first, "Альбом з двома треками", "Виконавець двох треків");
+        jdbc.update("update tracks set album_id = ?::uuid where id = ?::uuid", own[0], second);
+        jdbc.update("delete from track_artists where track_id = ?::uuid", second);
+        jdbc.update("insert into track_artists (track_id, artist_id, position) values (?::uuid, ?::uuid, 0)",
+                second, own[1]);
+
+        mvc.perform(delete("/api/admin/tracks/" + first).header("Authorization", admin))
+                .andExpect(status().isNoContent());
+
+        assertThat(count("albums", own[0])).isOne();
+        assertThat(count("artists", own[1])).isOne();
+    }
+
     @Test
     void deleteRemovesFilesAndRenumbersPlaylists() throws Exception {
         String admin = bearer("/api/auth/login", """

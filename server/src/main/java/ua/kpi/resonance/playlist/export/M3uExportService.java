@@ -18,6 +18,7 @@ import ua.kpi.resonance.playlist.Playlist;
 import ua.kpi.resonance.playlist.PlaylistItem;
 import ua.kpi.resonance.playlist.PlaylistItemRepository;
 import ua.kpi.resonance.playlist.PlaylistService;
+import ua.kpi.resonance.playlist.dto.LocalItemDto;
 
 @Service
 @Transactional(readOnly = true)
@@ -44,7 +45,11 @@ public class M3uExportService {
         List<String> lines = new ArrayList<>();
         lines.add("#EXTM3U");
         for (PlaylistItem item : items.findOrdered(playlist.getId())) {
-            entry(item.getTrack(), baseUrl).ifPresent(lines::add);
+            if (item.getTrack() != null) {
+                entry(item.getTrack(), baseUrl).ifPresent(lines::add);
+            } else {
+                lines.add(localEntry(item.getLocal()));
+            }
         }
         return new M3uFile(playlist.getTitle() + ".m3u", String.join("\n", lines) + "\n");
     }
@@ -67,6 +72,13 @@ public class M3uExportService {
         } catch (UnsupportedAudioFormatException e) {
             return Optional.empty();
         }
+    }
+
+    /** A local file is exported by its path, the way players on that computer open it. */
+    private static String localEntry(LocalItemDto local) {
+        String artist = local.artist() == null || local.artist().isBlank() ? UNKNOWN_ARTIST : singleLine(local.artist());
+        return "#EXTINF:" + local.durationSec() + "," + artist + " - " + singleLine(local.title()) + "\n"
+                + singleLine(local.path());
     }
 
     /** A line break inside a tag would let a title inject extra M3U lines. */

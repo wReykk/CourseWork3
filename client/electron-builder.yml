@@ -1,0 +1,40 @@
+appId: ua.kpi.resonance
+productName: Resonance
+copyright: Copyright © 2026 drew
+directories:
+  output: dist
+  buildResources: build
+# Only the Ukrainian and English Chromium language packs: saves ~47 MB (НФВ-11).
+electronLanguages:
+  - uk
+  - en-US
+# Drops dxcompiler.dll (WebGPU shader compiler, ~25 MB): the app never uses WebGPU (НФВ-11).
+afterPack: build/after-pack.mjs
+files:
+  - out/**
+  - package.json
+asarUnpack:
+  - '**/*.node'
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+  artifactName: Resonance Setup ${version}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Resonance
+  language: '1058'
+# macOS and Linux targets are kept for later; the coursework client ships for Windows only (НФВ-09, НФВ-14).
+mac:
+  target: dmg
+  category: public.app-category.music
+  icon: build/icon.png
+linux:
+  target: AppImage
+  category: Audio
+  icon: build/icon.png

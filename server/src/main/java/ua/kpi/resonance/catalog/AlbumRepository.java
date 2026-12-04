@@ -15,4 +15,6 @@ public interface AlbumRepository extends JpaRepository<Album, UUID> {
     List<Album> findByArtists_IdOrderByReleaseYearDescTitleAsc(UUID artistId);
 
     List<Album> findByIdIn(Collection<UUID> ids);
+
+    boolean existsByArtists_Id(UUID artistId);
 }

@@ -117,6 +117,38 @@ class PlayerStateControllerTest {
     }
 
     @Test
+    void upNextRoundTrip() throws Exception {
+        putRaw("""
+                {"positionSec": 0, "volume": 1, "shuffle": false, "repeatMode": "OFF",
+                 "queue": [{"kind": "LOCAL", "localPath": "C:/Music/a.mp3", "title": "Список"}],
+                 "upNext": [{"kind": "CATALOG", "trackId": "%s", "title": "Наступна"},
+                            {"kind": "LOCAL", "localPath": "C:/Music/b.mp3", "title": "Потім"}]}"""
+                .formatted(TRACK))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/me/player-state").header("Authorization", bearer))
+                .andExpect(jsonPath("$.upNext.length()").value(2))
+                .andExpect(jsonPath("$.upNext[0].trackId").value(TRACK))
+                .andExpect(jsonPath("$.upNext[1].localPath").value("C:/Music/b.mp3"));
+    }
+
+    @Test
+    void missingUpNextIsEmpty() throws Exception {
+        save(1).andExpect(status().isOk());
+
+        mvc.perform(get("/api/me/player-state").header("Authorization", bearer))
+                .andExpect(jsonPath("$.upNext.length()").value(0));
+    }
+
+    @Test
+    void upNextItemsAreChecked() throws Exception {
+        putRaw("""
+                {"positionSec": 0, "volume": 1, "shuffle": false, "repeatMode": "OFF",
+                 "upNext": [{"kind": "CATALOG", "title": "Без id"}]}""")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void queueTooLong() throws Exception {
         String item = "{\"kind\": \"LOCAL\", \"localPath\": \"a.mp3\", \"title\": \"x\"}";
         String queue = String.join(",", Collections.nCopies(1001, item));

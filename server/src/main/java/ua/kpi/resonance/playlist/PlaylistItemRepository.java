@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.Param;
 
 public interface PlaylistItemRepository extends JpaRepository<PlaylistItem, UUID> {
 
-    @Query("select i from PlaylistItem i join fetch i.track t left join fetch t.album "
+    @Query("select i from PlaylistItem i left join fetch i.track t left join fetch t.album "
             + "where i.playlistId = :playlistId order by i.position")
     List<PlaylistItem> findOrdered(@Param("playlistId") UUID playlistId);
 

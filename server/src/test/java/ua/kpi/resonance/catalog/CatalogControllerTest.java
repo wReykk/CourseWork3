@@ -77,6 +77,21 @@ class CatalogControllerTest {
     }
 
     @Test
+    void genresListsOnlyThoseWithTracksBiggestFirst() throws Exception {
+        factory.trackInGenre("Pop one", "Singer", "EP", AudioFormat.MP3, "Pop");
+        factory.trackInGenre("Pop two", "Singer", "EP", AudioFormat.MP3, "Pop");
+        factory.trackInGenre("Rock song", "Band", "LP", AudioFormat.MP3, "Rock");
+
+        getJson("/api/genres")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].name").value("Pop"))
+                .andExpect(jsonPath("$[0].trackCount").value(2))
+                .andExpect(jsonPath("$[1].name").value("Rock"))
+                .andExpect(jsonPath("$[1].trackCount").value(1));
+    }
+
+    @Test
     void searchFindsByPartialAndTypo() throws Exception {
         factory.track("Bohemian Rhapsody", "Queen", "A Night at the Opera", AudioFormat.FLAC);
         factory.track("Other Song", "Someone", "Else", AudioFormat.MP3);
